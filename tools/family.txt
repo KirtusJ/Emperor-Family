@@ -308,36 +308,41 @@ fn write_file(name, d) {
     if r == 0 { return wrong("this file cannot be written: ", name) }
     return 0
 }
-# Reads the object file again: one section with code, exactly these bytes, one name of a function, at its beginning and as long
-# as the bytes, and no section that tells a linker to change anything
+# Reads the object file again. It has to be one for x86-64 that a linker takes, with one section with code, exactly these bytes,
+# one name of a function, at its beginning and as long as the bytes, and nothing that tells a linker to change anything
 fn held(b, code, name) {
     if len(b) < 64 { return 0 }
+    if b[0 : 24] != "\x7fELF\x02\x01\x01\0\0\0\0\0\0\0\0\0\x01\0\x3e\0\x01\0\0\0" { return 0 }
     at = get8(b, 40)
     n = get2(b, 60)
-    if get2(b, 58) != 64 or at + 64 * n > len(b) { return 0 }
+    if get2(b, 58) != 64 or at < 64 or at > len(b) - 64 * n or get2(b, 62) >= n { return 0 }
     runs = 0
     names = 0
     for i in 0 .. n {
         h = b[at + 64 * i : at + 64 * i + 64]
         k = get4(h, 4)
-        # 4 and 9: relocations
-        if k == 4 or k == 9 { return 0 }
+        # only the empty one, bytes, names of functions, and texts. In particular no relocations, 4 and 9
+        if k > 3 or below64(len(b), get8(h, 24)) or below64(len(b), get8(h, 32)) { return 0 }
+        if get8(h, 24) + get8(h, 32) > len(b) { return 0 }
         if get8(h, 8) & 4 {
-            if b[get8(h, 24) : get8(h, 24) + get8(h, 32)] != code { return 0 }
+            if k != 1 or b[get8(h, 24) : get8(h, 24) + get8(h, 32)] != code { return 0 }
             runs += 1
         }
-        if k == 2 { names += 1 if symbols_right(b, at, h, len(code) << 8 | len(name)) == 0 { return 0 } if named_in(b, at, h, name) == 0 { return 0 } }
+        if k == 2 { names += 1 if symbols_right(b, at, h, len(code)) == 0 { return 0 } if named_in(b, at, h, name) == 0 { return 0 } }
     }
     return runs == 1 and names == 1
 }
 # One function: 0 empty, 1 the section, 2 it. Place 0, the size of the code
-fn symbols_right(b, at, h, sizes) {
+fn symbols_right(b, at, h, size) {
     if get8(h, 32) != 72 { return 0 }
     s = b[get8(h, 24) + 48 : get8(h, 24) + 72]
-    return s[4] == 0x12 and get2(s, 6) == 1 and get8(s, 8) == 0 and get8(s, 16) == sizes >> 8
+    return s[4] == 0x12 and get2(s, 6) == 1 and get8(s, 8) == 0 and get8(s, 16) == size
 }
 fn named_in(b, at, h, name) {
+    if get4(h, 40) >= get2(b, 60) { return 0 }
     t = b[at + 64 * get4(h, 40) : len(b)]
+    if get8(t, 24) + get8(t, 32) > len(b) { return 0 }
     from = get8(t, 24) + get4(b, get8(h, 24) + 48)
+    if from + len(name) >= get8(t, 24) + get8(t, 32) { return 0 }
     return b[from : from + len(name)] == name and b[from + len(name)] == 0
 }

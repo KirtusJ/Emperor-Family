@@ -47,7 +47,7 @@ def rules_seen():
     os.makedirs('tools', exist_ok=True)
     for f in os.listdir(root + 'tools'): open('tools/' + f, 'w').write(open(root + 'tools/' + f).read() if f != 'rules.txt' else open('rules.txt').read())
     h = '/home/claude/now/Humboldt/'
-    for c in ([H, 'run', root + 'tools/build.txt', '=agents/join/work/faults-rules', '=now/Canary-plan', '--read', '/home/claude', '--allow', 'programs', '--allow', 'log', '--output', 'archive'],
+    for c in ([H, 'run', root + 'tools/build.txt', '=agents/join/work/faults-rules', '=agents/join/work/canary', '--read', '/home/claude', '--allow', 'programs', '--allow', 'log', '--output', 'archive'],
               [H, 'run', h + 'src/build.hb', 'archive', '--read', h + 'src', '--allow', 'programs', '--output', 'family', '--executable']):
         if subprocess.run(c, capture_output=True).returncode: return None
     try: return subprocess.run([sys.executable, '-I', root + 'judges/rules.py', './family', '7', '700'], capture_output=True, timeout=120).returncode != 0
