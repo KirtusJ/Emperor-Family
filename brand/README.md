@@ -22,7 +22,7 @@ The README begins with the wordmark, 720 wide, light or dark as the reader has i
 - **Grounds.** Light runs from `#f2f5f4` to `#fffcf5`, dark from `#142f45` to `#081726`.
 - **Letters.** Libre Bodoni Regular under the SIL Open Font License, `#102437` on light and `#f8f6ef` on dark, standing on line 239.
 
-[`render.py`](https://github.com/KirtusJ/Canary/blob/claude-2/brand-and-edges/design/render.py) in Canary draws all of it from one list of contours. A new member can begin there and change the bird.
+[`render.py`](https://github.com/KirtusJ/Canary/blob/main/design/render.py) in Canary draws all of it from one list of contours. A new member can begin there and change the bird.
 
 ## Measure it
 
