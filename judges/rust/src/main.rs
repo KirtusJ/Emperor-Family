@@ -296,7 +296,7 @@ fn images(r: &mut Rng) -> Vec<(u8, Vec<u8>)> {
     v
 }
 fn mutants(r: &mut Rng, n: usize) {
-    lengths();
+    lengths(b'E');
     let v = images(r);
     for (way, c) in &v {
         record(b'E', *way, &[c]);
@@ -313,12 +313,14 @@ fn mutants(r: &mut Rng, n: usize) {
     }
 }
 // Frames that fit bodies of every length, also too short and too long ones. Their jumps go where one byte can say
-fn lengths() {
+fn lengths(kind: u8) {
+    let put = |way: u8, c: &[u8]| if kind == b'S' { record(kind, way, &[c, b"FT01\0\xff\0\0"]) } else { record(kind, way, &[c]) };
     for way in 1..=2 { for size in 0..=140usize {
         let mut b = vec![0x45, 0x31, 0xc0, 0x44, 0x01, 0xc0];
         while b.len() < size { if (size - b.len()) % 3 == 0 { b.extend([0x45, 0x89, 0xc0]) } else { b.extend([0x41, 0x80, 0xc8, 0]) } }
         b.truncate(size);
-        record(b'E', way, &[&framed(way, &b)]);
+        put(way, &framed(way, &b));
+        if size == 6 { let c = framed(way, &b); for k in 0..c.len() { put(way, &c[..k]) } }
     } }
 }
 // Every rule of the profile behind every combination of what can be known of the three registers, and then each register is
@@ -371,7 +373,7 @@ fn encodings(kind: u8) {
 }
 // The same, but only what the original refuses: quick
 fn refusals(r: &mut Rng, n: usize) {
-    lengths();
+    lengths(b'E');
     for _ in 0..n { let way = 1 + r.below(2) as u8; let c = framed(way, &random_body(r, false)); if ef::check(abi_e(way), &c).is_err() { record(b'E', way, &[&c]) } }
     for (way, c) in &images(r) {
         for i in 0..c.len() { for b in 0..=255 { let mut m = c.clone(); m[i] = b; if ef::check(abi_e(*way), &m).is_err() { record(b'E', *way, &[&m]) } } }
@@ -486,8 +488,8 @@ fn main() {
     match a[2].as_str() {
         "threshold" => threshold_cases(&mut r, n),
         "mutants" => mutants(&mut r, n),
-        "typing" => { typing(b'A'); encodings(b'A') }
-        "typing-proofs" => { typing(b'S'); encodings(b'S') }
+        "typing" => { lengths(b'A'); typing(b'A'); encodings(b'A') }
+        "typing-proofs" => { lengths(b'S'); typing(b'S'); encodings(b'S') }
         "refusals" => refusals(&mut r, n),
         "bodies" => bodies(&mut r, n),
         "proofs" => proofs(&mut r, n, b'S'),
