@@ -14,14 +14,7 @@ The answer should be 20, a message, and 25. It is 20 and then about forty bytes 
 
 **Why.** To name the line that failed, the command runs the compiler, in the same cell the program stood in. After that `serve` believes that its own code is still there.
 
-**A repair** is in [`humboldt-serve.patch`](humboldt-serve.patch): after a failure the code is brought back into the cell. With it the answer is right, the command builds itself again to the same bytes, and all 2,172 uses of `tests/command.py` are as expected, on Linux. Windows was not tried. The patch holds the text only:
-
-```sh
-git apply humboldt-serve.patch
-./humboldt make src/humboldt.hn src/humboldt.hb
-```
-
-**Done when** the three lines above give `20` and `25`, and a test does this with `.hb` and with `--keep`.
+**Repaired** in [a pull request](https://github.com/KirtusJ/Humboldt/pull/1): after a failure the code is brought back into the cell. The command builds itself to the same bytes, and a test does this with the text, with `.hb` and with `--keep`. It passes on Linux and on Windows. The mistake was seen on Windows too, in the same form, by the people who built [Tern](plumbing.md).
 
 ## 2. `serve` does not show answers
 
@@ -38,3 +31,21 @@ A syntax error ends with 2, "a mistake outside the program" by the help. **Done 
 ## 5. Fast functions without a host in C
 
 A Humboldt program can use Canary's functions only if a program in C gives them to it, or with `--allow commands`, which allows everything. **Done when** something like `humboldt run rule.hn data --with sort.canary` runs a checked function as a power, and nothing else is allowed by it. This would join the two languages where each is weak: Humboldt decides well and counts slowly, Canary the other way round.
+
+## 6. A program silently replaces a function of a library
+
+`lib1.txt` has `fn helper(x) { return x + 1 }` and `fn lib_f(x) { return helper(x) * 10 }`. A program that says `use lib1`, calls `lib_f(1)` and happens to have a function `helper` of its own that returns 1000 gets 10000 and not 20. Nothing is said. Constants and data behave the same. The way round it is to begin every name of a library with its own name, as [`png.txt`](../brand/png.txt) does. **Done when** a library calls its own functions, or the second one with the same name is refused.
+
+## 7. Refusals that do not lead to the repair
+
+| | It says | It could say |
+|---|---|---|
+| `read` without `--read` | refused at offset 4: a power that is not allowed read | this program reads files and needs `--read FOLDER` |
+| `fn main(a) { read(a) }` without an input | a power said no | input 1 is missing |
+| `return a <= 1 == 1` | nothing reaches this statement, at = | comparisons cannot stand behind one another |
+
+**Done when** each names what to change.
+
+## 8. Small things from writing 1,400 lines
+
+Written down after [`check`](../brand/check.hn), [`portrait`](../brand/portrait.hn) and [`png`](../brand/png.txt) here. The limit of 16 values was never in the way, and a mistake inside a library is reported with its file and line. Missing were: a signed read of two bytes, a way to join texts, and names for the places in a list that number themselves. The one mistake that took long to find was two constants with the same number for one list.
