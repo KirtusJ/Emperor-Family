@@ -1,0 +1,248 @@
+# What a rule means. This file is the only one that reads the words of a rule, and what it makes of them is what gets proved.
+# So it has to be right, and the command shows the result: the numbers, or the table of states.
+#   x: u32 <= 7812500        or <      1 if it holds, else 0
+#   byte A   range A B   mask M V   mask! M V                       which single bytes are counted
+#   pair A B   triple A B C   abab A B   text "GET "                where these bytes follow each other. Places may overlap
+#   edge A B                 where a run of bytes from A to B begins, for example a word
+#   span A B                 each B that closes an A
+#   escape E T               each T, but not behind an E that counts itself
+const WHAT = 0          # one of the kinds below
+const FIRST = 1         # up to three bytes, or the largest x
+const NAME_OF_X = 4
+const TEXT = 5          # the bytes that follow each other
+const AT_MOST = 1
+const BYTE = 2
+const RANGE = 3
+const MASK = 4
+const MASK_NOT = 5
+const FOLLOW = 6
+const EDGE = 7
+const SPAN = 8
+const ESCAPE = 9
+data _KINDS = "\0\0byte\0range\0mask\0mask!\0text\0edge\0span\0escape\0pair\0triple\0abab\0"
+data _BYTES = 00 00 01 02 02 02 00 02 02 02 02 03 02
+
+fn _blank(c) { return c == ' ' or c == '\t' or c == '\n' or c == '\r' }
+# The place of the next word. A # begins a remark up to the end of the line
+fn _skip(t, at) {
+    while at < len(t) {
+        if t[at] == '#' { at = find(t, '\n', at) } else if _blank(t[at]) { at += 1 } else { break }
+    }
+    return at
+}
+fn _letter(c) { return c >= 'a' and c <= 'z' or c >= 'A' and c <= 'Z' or c == '_' }
+fn _digit(c) { return c >= '0' and c <= '9' }
+fn _hex(c) {
+    if _digit(c) { return c - '0' }
+    if c >= 'a' and c <= 'f' { return c - 'a' + 10 }
+    if c >= 'A' and c <= 'F' { return c - 'A' + 10 }
+    return -1
+}
+fn _wrong(t, at, why) {
+    e = at
+    while e < len(t) { if _blank(t[e]) { break } e += 1 }
+    if e > at + 40 { e = at + 40 }
+    if e == at { stop("the rule is not understood: ", why, " at its end") }
+    stop("the rule is not understood: ", why, " at ", t[at : e])
+}
+# A number at `at`: where it ends << 40 | the number. -1 if there is none, or if it is above 2^32
+fn number_at(t, at) {
+    n = 0
+    base = 10
+    if at + 1 < len(t) { if t[at] == '0' and t[at + 1] == 'x' { base = 16 at += 2 } }
+    from = at
+    while at < len(t) {
+        d = _hex(t[at])
+        if d < 0 or d >= base { break }
+        n = n * base + d
+        if n > 0x100000000 { return -1 }
+        at += 1
+    }
+    if at == from { return -1 }
+    if at < len(t) { if _letter(t[at]) { return -1 } }
+    return at << 40 | n
+}
+# One character inside quotes: where it ends << 8 | the byte, or -1
+fn quoted_at(t, at) {
+    if at >= len(t) { return -1 }
+    c = t[at]
+    if c < ' ' or c > 126 { return -1 }
+    if c != '\\' { return at + 1 << 8 | c }
+    if at + 1 >= len(t) { return -1 }
+    c = t[at + 1]
+    i = find("nrt0\\'\"", c, 0)
+    if i < 7 { return at + 2 << 8 | "\n\r\t\0\\'\""[i] }
+    if c != 'x' or at + 3 >= len(t) { return -1 }
+    if _hex(t[at + 2]) < 0 or _hex(t[at + 3]) < 0 { return -1 }
+    return at + 4 << 8 | _hex(t[at + 2]) << 4 | _hex(t[at + 3])
+}
+# A byte: 13, 0x0d or '\r'. Where it ends << 8 | the byte
+fn byte_at(t, at) {
+    if at >= len(t) { _wrong(t, at, "a byte is missing") }
+    if t[at] == 39 {
+        r = quoted_at(t, at + 1)
+        if r < 0 { _wrong(t, at, "this is no byte") }
+        e = r >> 8
+        if e >= len(t) or t[at + 1] == 39 { _wrong(t, at, "this is no byte") }
+        if t[e] != 39 { _wrong(t, at, "this is no byte") }
+        return r + 256
+    }
+    r = number_at(t, at)
+    if r < 0 { _wrong(t, at, "this is no byte") }
+    if r & 0xffffffffff > 255 { _wrong(t, at, "a byte is at most 255") }
+    return r >> 40 << 8 | r & 255
+}
+fn rule_of(t) {
+    r = list(6)
+    at = _skip(t, 0)
+    from = at
+    while at < len(t) { if not _letter(t[at]) and not _digit(t[at]) and t[at] != '!' { break } at += 1 }
+    w = t[from : at]
+    if len(w) == 0 { _wrong(t, at, "it begins with a word such as pair, or with a name such as x") }
+    at = _skip(t, at)
+    if at < len(t) { if t[at] == ':' { return threshold_of(t, at + 1, w, r) } }
+    k = 0
+    i = 0
+    place = 0
+    while place < len(_KINDS) { e = find(_KINDS, 0, place) if _KINDS[place : e] == w { k = i } i += 1 place = e + 1 }
+    if k < 2 { _wrong(t, from, "there is no such rule") }
+    if k == FOLLOW { return text_of(t, at, r) }
+    for i in 0 .. _BYTES[k] {
+        b = byte_at(t, at)
+        r[FIRST + i] = b & 255
+        at = b >> 8
+        if at < len(t) { if not _blank(t[at]) and t[at] != '#' { _wrong(t, at, "there is something behind a byte") } }
+        at = _skip(t, at)
+    }
+    if at < len(t) { _wrong(t, at, "there is something behind it") }
+    r[WHAT] = k
+    if k == RANGE or k == EDGE { if r[FIRST] > r[FIRST + 1] { stop("the rule is not understood: the first byte has to be the smaller one") } }
+    if k > ESCAPE { r[WHAT] = FOLLOW r[TEXT] = followed(r, k) }
+    return r
+}
+fn followed(r, k) {
+    n = k - ESCAPE + 1
+    b = bytes(n)
+    b[0] = r[FIRST]
+    b[1] = r[FIRST + 1]
+    if n == 3 { b[2] = r[FIRST + 2] }
+    if n == 4 { b[2] = b[0] b[3] = b[1] }
+    return b
+}
+fn text_of(t, at, r) {
+    if at >= len(t) { _wrong(t, at, "a text in quotes is missing") }
+    if t[at] != '"' { _wrong(t, at, "a text in quotes is missing") }
+    b = bytes(256)
+    n = 0
+    i = at + 1
+    loop {
+        if i >= len(t) { _wrong(t, at, "this text has no end") }
+        if t[i] == '"' { break }
+        c = quoted_at(t, i)
+        if c < 0 { _wrong(t, i, "this cannot stand in a text") }
+        if n == 256 { stop("the rule is not understood: a text has at most 256 bytes") }
+        b[n] = c & 255
+        n += 1
+        i = c >> 8
+    }
+    if n == 0 { stop("the rule is not understood: an empty text cannot be counted") }
+    i = _skip(t, i + 1)
+    if i < len(t) { _wrong(t, i, "there is something behind it") }
+    r[WHAT] = FOLLOW
+    r[TEXT] = b[0 : n]
+    return r
+}
+fn threshold_of(t, at, name, r) {
+    if not _letter(name[0]) or find(name, '!', 0) < len(name) { stop("the rule is not understood: ", name, " cannot be the name of a number") }
+    at = _skip(t, at)
+    if at + 3 > len(t) { _wrong(t, at, "the type u32 is missing") }
+    if t[at : at + 3] != "u32" { _wrong(t, at, "there are rules for u32 only") }
+    at = _skip(t, at + 3)
+    if at >= len(t) { _wrong(t, at, "<= or < is missing") }
+    if t[at] != '<' { _wrong(t, at, "<= or < is missing") }
+    at += 1
+    strict = 1
+    if at < len(t) { if t[at] == '=' { strict = 0 at += 1 } }
+    at = _skip(t, at)
+    n = number_at(t, at)
+    if n < 0 { _wrong(t, at, "this is no number of 32 bits") }
+    at = _skip(t, n >> 40)
+    if at < len(t) { _wrong(t, at, "there is something behind it") }
+    n = n & 0xffffffffff
+    if strict and n == 0 { stop("no number is below 0. The profile has no name for a function that always gives 0") }
+    n -= strict
+    if n > 0xffffffff { stop("the rule is not understood: this number has more than 32 bits") }
+    r[WHAT] = AT_MOST
+    r[FIRST] = n
+    r[NAME_OF_X] = name
+    return r
+}
+
+# ---- What it asks for, in the form that Splendida knows: `SP01` and the number, or a table `FT01`
+fn policy_of(r) {
+    if r[WHAT] == AT_MOST { o = bytes(8) paste(o, 0, "SP01") set4(o, 4, r[FIRST]) return o }
+    states = 1
+    back = nil
+    if r[WHAT] == FOLLOW { states = len(r[TEXT]) back = borders(r[TEXT]) } else if r[WHAT] > FOLLOW { states = 2 }
+    o = bytes(5 + 768 * states)
+    paste(o, 0, "FT01")
+    o[4] = states - 1
+    n = 5
+    for s in 0 .. states {
+        said = -1
+        for c in 0 .. 256 {
+            if states == 1 { now = counted_byte(r, c) << 8 } else if r[WHAT] == FOLLOW { now = longer(r[TEXT], back, s, c) } else { now = two_states(r, s, c) }
+            if now != said { n += 3 said = now }
+            o[n - 3] = c
+            o[n - 2] = now & 255
+            o[n - 1] = now >> 8
+        }
+    }
+    return o[0 : n]
+}
+# Rules that look at one byte alone
+fn counted_byte(r, c) {
+    a = r[FIRST]
+    b = r[FIRST + 1]
+    if r[WHAT] == BYTE { return c == a }
+    if r[WHAT] == RANGE { return c >= a and c <= b }
+    if r[WHAT] == MASK { return c & a == b }
+    if r[WHAT] == MASK_NOT { return c & a != b }
+    return c == r[TEXT][0]
+}
+# A text: state s says that the last s bytes are its first s, and no longer beginning of it stands there. back[s]: the
+# longest beginning of the text that is also the end of its first s bytes, and shorter than s
+fn borders(t) {
+    back = bytes(2 * len(t) + 2)
+    k = 0
+    for i in 1 .. len(t) {
+        while k > 0 { if t[k] == t[i] { break } k = get2(back, 2 * k) }
+        k += t[k] == t[i]
+        set2(back, 2 * i + 2, k)
+    }
+    return back
+}
+fn longer(t, back, s, c) {
+    while s > 0 { if t[s] == c { break } s = get2(back, 2 * s) }
+    s += t[s] == c
+    if s == len(t) { return 256 | get2(back, 2 * s) }
+    return s
+}
+# The next state, and 256 more if it counts
+fn two_states(r, s, c) {
+    a = r[FIRST]
+    b = r[FIRST + 1]
+    if r[WHAT] == EDGE {
+        # 1: the last byte was one from a to b
+        in_ = c >= a and c <= b
+        return in_ | (in_ and s == 0) << 8
+    }
+    if r[WHAT] == SPAN {
+        # 1: an a stands open. If both are the same byte, it opens and closes in turn
+        if s and c == b { return 256 }
+        return s or c == a
+    }
+    # escape: 1 behind an a that counts itself
+    if s { return 0 }
+    return c == a | (c == b) << 8
+}

@@ -329,3 +329,75 @@ fn state_agrees(body, c, table, w) {
     }
     return ""
 }
+
+# The shortest input whose events the code counts wrong when it starts in state 0, and of these the first in the order of
+# bytes. "" if there is none: then it counts everything right, even if its states are not what the table says.
+# nil if there is no table or no code. It walks through pairs of a state and what is stored, each once.
+fn fold_miscounted(way, code, table) {
+    places = table_places(table)
+    body = frame_body(way, code)
+    if kind(places) == 0 or kind(body) == 0 { return nil }
+    w = list(7)
+    w[0] = body
+    w[1] = table
+    w[2] = places
+    w[3] = bytes(256 * 512)     # what the code does for each stored byte, once it is needed
+    w[4] = bytes(256)
+    w[5] = bytes(65536 * 8)     # the pairs in the order in which they are found: pair, byte, and from which one, 0 the first
+    w[6] = bytes(65536)
+    w[6][0] = 1
+    n = 1
+    i = 0
+    while i < n {
+        r = pair_followed(w, i, n)
+        if r < 0 { return way_there(w[5], i, -1 - r) }
+        n = r
+        i += 1
+    }
+    return ""
+}
+# Goes on from pair i, where n are known. How many are known then, or -1 - byte if that one is counted wrong
+fn pair_followed(w, i, n) {
+    pair = get2(w[5], 8 * i)
+    at = 512 * (pair & 255)
+    does = w[3]
+    if w[4][pair & 255] == 0 {
+        v = bytes(1032)
+        if columns(w[0], pair & 255, v) == 0 { stop("this code was understood a moment ago") }
+        paste(does, at, v[512 : 768])
+        paste(does, at + 256, v[256 : 512])
+        w[4][pair & 255] = 1
+    }
+    row = bytes(512)
+    table_row(w[1], get4(w[2], 4 * (pair >> 8)), row)
+    for b in 0 .. 256 {
+        if does[at + 256 + b] != row[256 + b] { return -1 - b }
+        k = row[b] << 8 | does[at + b]
+        if w[6][k] { continue }
+        w[6][k] = 1
+        set2(w[5], 8 * n, k)
+        w[5][8 * n + 2] = b
+        set4(w[5], 8 * n + 4, i)
+        n += 1
+    }
+    return n
+}
+fn way_there(q, i, b) {
+    n = 1
+    k = i
+    while k > 0 { n += 1 k = get4(q, 8 * k + 4) }
+    o = bytes(n)
+    o[n - 1] = b
+    k = i
+    while k > 0 { n -= 1 o[n - 1] = q[8 * k + 2] k = get4(q, 8 * k + 4) }
+    return o
+}
+# How many events the table counts in this input from state 0
+fn table_counts(table, input) {
+    places = table_places(table)
+    row = bytes(512)
+    s = 0
+    n = 0
+    for i in 0 .. len(input) { table_row(table, get4(places, 4 * s), row) s = row[input[i]] n += row[256 + input[i]] }
+    return n
+}

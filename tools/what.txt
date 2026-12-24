@@ -1,0 +1,38 @@
+# Emperor's part: what are these bytes? Input: the machine code, and nothing about what it should be.
+# The answer is 0 if it is a function Emperor knows, and 1 if not. The output says which function, or where and why not.
+use emperor, told
+fn main(b) {
+    r = threshold_read(b)
+    if r >= 0 { return tell_threshold(cutoff_in(r), convention_in(r)) }
+    # The first byte decides which profile, and for which convention, a longer function can only be
+    way = 0
+    if len(b) > 0 { if b[0] == 0x48 { way = SYSTEMV } if b[0] == 0x45 { way = WINDOWS } }
+    if way == 0 { return tell_refused(b, -1 - r, "no threshold function goes on like this") }
+    r = bytes(RULES_SIZE)
+    w = fold_read(b, way, r)
+    if w { return tell_refused(b, w >> 16, nth_why(w & 255)) }
+    l = fold_table(r)
+    states = len(l[1])
+    put("a machine with ", decimal(states), " state")
+    if states > 1 { put("s") }
+    put(" that reads n bytes and counts")
+    if way == WINDOWS { put(", for callers of Windows") }
+    put("\n")
+    tell_table(l[0], "  ")
+    if states < 9 { put("  the states are stored as ", hex_apart(l[1]), "\n") }
+    return 0
+}
+fn tell_threshold(c, way) {
+    if c == 0 { put("0 for every x") }
+    else if c == 0x100000000 { put("1 for every x") }
+    else { put("1 for x from 0 to ", decimal(c - 1), ", 0 for x from ", decimal(c), " on") }
+    put(". x is a number of 32 bits without a sign, in ")
+    if way == WINDOWS { put("ecx, for callers of Windows\n") } else { put("edi\n") }
+    return 0
+}
+fn nth_why(k) { at = 0 while k > 0 { at = find(WHY_FOLD, 0, at) + 1 k -= 1 } return WHY_FOLD[at : find(WHY_FOLD, 0, at)] }
+fn tell_refused(b, at, why) {
+    if at >= len(b) { put("no function Emperor knows: it ends too early, after ", decimal(len(b)), " bytes\n") return 1 }
+    put("no function Emperor knows: ", why, ", at byte ", decimal(at), " (", hex_of(b[at : at + 1]), ")\n")
+    return 1
+}

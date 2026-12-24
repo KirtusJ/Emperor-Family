@@ -1,0 +1,113 @@
+# Humboldt's part: writes machine code for a rule. Nobody has to trust it. What it writes is looked at by the others, who are
+# not told where it comes from. Inputs: the rule. Output: the bytes, or nothing if it knows no way.
+use rules
+# The bodies, in signs. b is the byte (r8), s the state (r10), t a free register (r11, empty at first). A B C are the bytes
+# of the rule, digits are numbers.
+#   t=b copies.  s&t s|t s^t combine.  -t negates: 1 becomes 255.  !t counts t, which is 0 or 1.
+#   t:b=A makes t 1 if b = A and else 0. The signs are = # < > { }, and # { } stand for not equal, at most, at least.
+data CODE_BYTE = "b:b=A !b"
+data CODE_RANGE = "t=b b:b}A t:t{B b&t !b"
+data CODE_MASK = "b&A b:b=B !b"
+data CODE_MASK_NOT = "b&A b:b#B !b"
+# state 1 is stored as 1
+data CODE_TWO = "t=b t:t=B t&s !t s:b=A"
+data CODE_EDGE = "t=b b:b}A t:t{B b&t s^1 s&b !s s=b"
+data CODE_SPAN = "t=b t:t=B t&s !t s^t b:b=A s|b"
+data CODE_SPAN_SAME = "b:b=A t=b t&s !t s^b"
+data CODE_ESCAPE = "t=b t:t=B s^1 t&s !t b:b=A s&b"
+# state 1 is stored as 2 and state 2 as 1: only the lowest bit of the state counts together with C
+data CODE_THREE = "t=b t:t=C t&s !t t=b t:t=B s:s=2 s&t b:b=A -b b&2 s|b"
+# A A C: state 1 is stored as 2 and state 2 as 3
+data CODE_THREE_SAME = "t=b t:t=C t&s !t s:s#0 s|2 b:b=A -b s&b"
+# A B A B: states 1 2 3 are stored as 2 4 3. s holds what an A leads to, t what a B leads to, and a mask takes one of them
+data CODE_FOUR = "t=b t:t=B t&s !t t=s t&2 -t t&4 s:s=4 s|2 s|t t=b t:t=B -t t&4 b:b=A -b b&3 b|t s&b"
+
+fn main(text) {
+    r = rule_of(text)
+    if r[WHAT] == AT_MOST { return threshold(r[FIRST]) }
+    c = body_for(r)
+    if len(c) == 0 { return 1 }
+    o = bytes(154)
+    paste(o, 0, "\x48\x89\xf9\x44\x0f\xb6\xd2\x89\xf2\x31\xc0\x45\x31\xc9\x41\x39\xd1\x73\0\x46\x0f\xb6\x04\x09")
+    n = written(o, 24, c, r)
+    o[18] = n - 24 + 13
+    paste(o, n, "\x41\xff\xc1\x41\x39\xd1\x72\0\x49\xc1\xe2\x20\x4c\x09\xd0\xc3")
+    o[n + 7] = 256 - o[18]
+    put(o[0 : n + 16])
+    return 0
+}
+# The shortest of the known spellings of x <= n
+fn threshold(n) {
+    b = bytes(4)
+    # cmp edi, n + 1   sbb eax, eax   neg eax   ret. For the largest number of all there is no n + 1:
+    # xor eax, eax   cmp edi, -1   setbe al   ret
+    if n == 0xffffffff { put("\x31\xc0\x83\xff\xff\x0f\x96\xc0\xc3") return 0 }
+    set4(b, 0, n + 1)
+    if n < 127 or n >= 0xffffff7f { put("\x83\xff", b[0 : 1]) } else { put("\x81\xff", b) }
+    put("\x19\xc0\xf7\xd8\xc3")
+    return 0
+}
+fn body_for(r) {
+    k = r[WHAT]
+    if k == BYTE { return CODE_BYTE }
+    if k == RANGE { return CODE_RANGE }
+    if k == MASK { return CODE_MASK }
+    if k == MASK_NOT { return CODE_MASK_NOT }
+    if k == EDGE { return CODE_EDGE }
+    if k == ESCAPE { return CODE_ESCAPE }
+    if k == SPAN { if r[FIRST] == r[FIRST + 1] { return CODE_SPAN_SAME } return CODE_SPAN }
+    t = r[TEXT]
+    n = len(t)
+    if n > 4 { return "" }
+    for i in 0 .. least(n, 3) { r[FIRST + i] = t[i] }
+    if n == 1 { return CODE_BYTE }
+    if n == 2 { return CODE_TWO }
+    if n == 3 { if t[0] == t[1] { return CODE_THREE_SAME } return CODE_THREE }
+    if t[0] == t[2] and t[1] == t[3] and t[0] != t[1] { return CODE_FOUR }
+    return ""
+}
+fn least(a, b) { if a < b { return a } return b }
+fn lane(c) { if c == 'b' { return 0 } if c == 's' { return 2 } if c == 't' { return 3 } return -1 }
+# The signs in c as machine code to o from n on. Where it ends
+fn written(o, n, c, r) {
+    at = 0
+    while at < len(c) {
+        e = find(c, ' ', at)
+        w = c[at : e]
+        at = e + 1
+        if w[0] == '!' { o[n] = 0x44 o[n + 1] = 0x01 o[n + 2] = 0xc0 | lane(w[1]) << 3 n += 3 continue }
+        if w[0] == '-' { o[n] = 0x41 o[n + 1] = 0xf6 o[n + 2] = 0xd8 | lane(w[1]) n += 3 continue }
+        if w[1] == ':' {
+            n = operation(o, n, w[2 : 5], r)
+            o[n] = 0x41
+            o[n + 1] = 0x0f
+            o[n + 2] = 0x92 + find("<}=#{>", w[3], 0)
+            o[n + 3] = 0xc0 | lane(w[0])
+            n += 4
+            continue
+        }
+        if w[1] == '=' { o[n] = 0x45 o[n + 1] = 0x89 o[n + 2] = 0xc0 | lane(w[2]) << 3 | lane(w[0]) n += 3 continue }
+        n = operation(o, n, w, r)
+    }
+    return n
+}
+# x sign y: the operation is numbered as the processor does, 1 or, 4 and, 6 xor. Any other sign compares: 7
+fn operation(o, n, w, r) {
+    d = 7
+    if w[1] == '|' { d = 1 } if w[1] == '&' { d = 4 } if w[1] == '^' { d = 6 }
+    x = lane(w[0])
+    y = lane(w[2])
+    if y >= 0 {
+        o[n] = 0x45
+        o[n + 1] = d << 3 | 1
+        o[n + 2] = 0xc0 | y << 3 | x
+        return n + 3
+    }
+    k = w[2] - '0'
+    if w[2] >= 'A' { k = r[FIRST + w[2] - 'A'] }
+    o[n] = 0x41
+    o[n + 1] = 0x80
+    o[n + 2] = 0xc0 | d << 3 | x
+    o[n + 3] = k
+    return n + 4
+}

@@ -1,0 +1,73 @@
+# Tables and bytes in words, for people. Nothing is decided here.
+data _DIGITS = "0123456789abcdef"
+fn hex_of(b) { o = bytes(2 * len(b)) for i in 0 .. len(b) { o[2 * i] = _DIGITS[b[i] >> 4] o[2 * i + 1] = _DIGITS[b[i] & 15] } return o }
+fn hex_apart(b) {
+    o = bytes(3 * len(b))
+    for i in 0 .. len(b) { o[3 * i] = _DIGITS[b[i] >> 4] o[3 * i + 1] = _DIGITS[b[i] & 15] o[3 * i + 2] = ' ' }
+    if len(b) == 0 { return o }
+    return o[0 : len(o) - 1]
+}
+# A byte as two digits, and as a character if it is one
+fn tell_byte(c) {
+    o = bytes(1)
+    o[0] = c
+    put(hex_of(o))
+    if c > ' ' and c < 127 { put(" '", c, "'") }
+}
+# A table FT01 that is known to be one: a line for each state. The outcome most bytes have comes last, as `else`
+const _MOST = 8
+fn tell_table(t, before) {
+    at = 5
+    states = t[4] + 1
+    for s in 0 .. states {
+        row = bytes(1024)
+        c = 0
+        while c < 256 {
+            while c <= t[at] { set2(row, 2 * c, t[at + 1] | t[at + 2] << 8) c += 1 }
+            at += 3
+        }
+        if s < _MOST { put(before) if states > 1 { put("state ", decimal(s), ": ") } _row(row, states) put("\n") }
+    }
+    if states > _MOST { put(before, "and ", decimal(states - _MOST), " more states\n") }
+}
+fn _row(row, states) {
+    # how often each outcome comes, and which one most often
+    often = bytes(1024)
+    best = get2(row, 0)
+    for c in 0 .. 256 { k = get2(row, 2 * c) set2(often, 2 * k, get2(often, 2 * k) + 1) }
+    for k in 0 .. 512 { if get2(often, 2 * k) > get2(often, 2 * best) { best = k } }
+    said = bytes(512)
+    said[best] = 1
+    for c in 0 .. 256 {
+        k = get2(row, 2 * c)
+        if said[k] { continue }
+        said[k] = 1
+        _ranges(row, k)
+        _outcome(k, states)
+        put(", ")
+    }
+    if get2(often, 2 * best) == 256 { put("every byte") } else { put("else") }
+    _outcome(best, states)
+}
+fn _ranges(row, k) {
+    c = 0
+    n = 0
+    while c < 256 {
+        if get2(row, 2 * c) != k { c += 1 continue }
+        e = c
+        while e < 255 { if get2(row, 2 * e + 2) != k { break } e += 1 }
+        if n == 6 { put(" and more") return 0 }
+        if n { put(" ") }
+        tell_byte(c)
+        if e > c { put(" to ") tell_byte(e) }
+        n += 1
+        c = e + 1
+    }
+}
+fn _outcome(k, states) {
+    if k >> 8 { put(" counts") } else if states == 1 { put(" does not count") }
+    if states > 1 { put(" -> ", decimal(k & 255)) }
+}
+# A number of outputs as one: each with four bytes of length before it
+fn part_of(b, i) { at = 0 while i > 0 { at += 4 + get4(b, at) i -= 1 } return b[at + 4 : at + 4 + get4(b, at)] }
+fn put_part(b) { o = bytes(4) set4(o, 0, len(b)) put(o, b) }
