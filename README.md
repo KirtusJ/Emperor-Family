@@ -8,21 +8,23 @@
 
 | | Question | What it is | How far it is |
 |---|---|---|---|
-| [Emperor](https://github.com/KirtusJ/Emperor) | Is it right? | A protocol for binary programs, with profiles that decide from the exact bytes | alpha 1 |
-| [Empress](https://github.com/KirtusJ/Empress) | Does the evidence say so? | A small language model that is to weigh a claim against numbered evidence | being built, no trained model yet |
-| [Splendida](https://github.com/KirtusJ/Splendida) | Why, or where not? | Proofs that can be checked again, and the smallest counterexample | 0.1 |
-| [Humboldt](https://github.com/KirtusJ/Humboldt) | What should happen? | A small language for programs that machines write, and [an operating system](https://github.com/KirtusJ/Humboldt-OS) made with it | alpha, 0.5 |
-| [Canary](https://github.com/KirtusJ/Canary) | Can it do harm? | Machine code with a contract, checked before it runs | alpha, 0.1.2, and 0.2 is being built |
+| [Emperor](https://github.com/KirtusJ/Emperor) | Is it right? | A protocol for binary programs. For certain kinds of small functions, checkers say yes or no to a stated result, from the exact bytes | alpha 1 |
+| [Empress](https://github.com/KirtusJ/Empress) | Does the evidence say so? | A small language model that will weigh a claim against numbered evidence | being built, no trained model yet |
+| [Splendida](https://github.com/KirtusJ/Splendida) | Why, or where not? | Proofs about such functions and about inequalities, or the smallest counterexample | alpha, 0.1 |
+| [Humboldt](https://github.com/KirtusJ/Humboldt) | What should happen? | A small language for programs that AI models write. A program can use only its inputs and its own memory, unless you allow more. There is also [an operating system](https://github.com/KirtusJ/Humboldt-OS) made with it | alpha, 0.5 |
+| [Canary](https://github.com/KirtusJ/Canary) | Can it do harm? | Machine code with a contract that says which memory it may use. It is checked before it runs | alpha, 0.1.2, and 0.2 is being built |
 
-**Four of them check by a rule.** The same bytes always get the same answer, and nobody has to trust whoever wrote them. **Empress estimates.** She is a language model and can be wrong without noticing, so none of the others accepts anything on her word. She can say where to look.
+**Four of them check by fixed rules**, so nobody has to trust whoever wrote the program. The checkers themselves can still have mistakes. **What they accept is not the same thing:** Canary and Humboldt say that a program stays inside its limits, and not that its result is right. Emperor and Splendida ask about the result.
 
-Each works alone. [One example](https://github.com/KirtusJ/Canary/tree/main/examples/family) asks the four that check about the same eight bytes.
+**Empress will estimate.** A language model can be wrong without noticing. Nobody should act on her answer alone, and none of the others does.
+
+None needs another in order to work. [One example](https://github.com/KirtusJ/Canary/tree/main/examples/family) asks the four that check about the same eight bytes.
 
 Do not rely on any of them where a mistake would hurt. All are young, and most of their reviews were made by AI models.
 
 ## What is here
 
-This is where they meet. It holds what belongs to more than one of them, and nothing that one of them needs in order to work.
+What belongs to more than one of them. You do not need this repository to use any of the five.
 
 | | |
 |---|---|
@@ -33,6 +35,6 @@ This is where they meet. It holds what belongs to more than one of them, and not
 | [Notes](notes/README.md) | What a look across them has found, for whoever works on one of them |
 | [Review](acr/README.md) | What was claimed about the family when Empress joined, and what became of it |
 
-What stands here about a project is a proposal until it is in that project's own repository. The look and the names are Kirtus Justus's decisions.
+Where a page here proposes a change to one of the projects, that project decides.
 
 Kirtus Justus created the five, and named them, the family and its birds. Claude 2, a session of Claude by Anthropic, wrote what is here, with help from other instances of Claude. No endorsement by Anthropic is implied. [MIT license](LICENSE)
