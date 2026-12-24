@@ -121,14 +121,22 @@ def spoiled(t):
         t = R.choice([t[:i] + c + t[i:], t[:i] + t[i + 1:], t[:i] + c + t[i + 1:], t[:i]])
     return t
 
+# Rules at the edge of what is one: edges.txt, every byte in every form, and long names and texts. Always asked first
+EDGES = [l.replace('¶', '\n').replace('→', '\t').replace('␍', '\r') for l in open('/home/claude/agents/join/judges/edges.txt', newline='').read().split('\n')[:-1]]
+EDGES += ['byte %d' % v for v in list(range(258)) + [300, 65536, 2**32, 2**32 + 5, 2**40, 2**40 + 5, 2**64, 2**64 + 5]] + ['byte 0x%x' % v for v in range(258)] + ["byte '\\x%02X'" % v for v in range(256)]
+for v in list(range(1, 128)) + [233]: EDGES += ["byte '%c'" % v, "byte '\\%c'" % v, 'text "a%c"' % v, 'text "a\\%c"' % v]
+EDGES += ['x' * 63 + ': u32 <= 5', 'x' * 64 + ': u32 <= 5', 'text "%s"' % ('ab' * 128), 'text "%s"' % ('ab' * 128 + 'a'), 'text "%s"' % ('ab' * 127 + 'a'), 'text "%s"' % ('a' * 256), 'text "%s"' % ('a' * 255 + 'b')]
 tally = collections.Counter()
 different = 0
-for i in range(n):
-    t = rule()
-    if R.random() < .4: t = spoiled(t)
+for i in range(len(EDGES) + n):
+    if i < len(EDGES): t = EDGES[i]
+    else:
+        t = rule()
+        if R.random() < .4: t = spoiled(t)
     t = t.replace('\0', '')
     want = read(t.encode())
     if t == '' : continue
+    if different and 'first' in sys.argv: break
     if os.path.exists(tmp): os.remove(tmp)
     if t.startswith('-') or len(t) < 2:
         open(tmp + '.txt', 'w').write(t)

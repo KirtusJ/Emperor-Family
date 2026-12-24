@@ -35,11 +35,19 @@ What was found on the way, and is repaired:
 
 `judges/faults.py` changes one sign or one number in a library, a few hundred times, and asks the judges again.
 
-@FAULTS@
+| | Changes | No program any more | Noticed | Not noticed |
+|---|---:|---:|---:|---:|
+| `rules.txt` | 441 | 11 | 384 | 46 |
+| `splendida.txt` | 977 | 5 | 865 | 107 |
+| `emperor.txt` | 614 | 8 | 577 | 29 |
+
+**This part is unfinished.** The row for `rules.txt` is from the last state. The other two are from complete runs before the last changes: afterwards the judges got more cases, and in `emperor.txt` the record of a rule became one byte shorter. The run that was to repeat them was stopped.
+
+The author read the lists of those not noticed. Most change nothing that can be seen: a buffer one byte longer, another number below 0 for *no*, a byte that is overwritten later. These were real gaps, and cases were added for them: the place at which a threshold is refused, a request with a damaged head, a body of 115 bytes, a rule cut short by the end of the body, a literal 2 taken for a bit, counting into another register, and a digit `a` in a decimal number. One gap in the judge of rules is open: it does not notice a table with a state too many that nothing leads to. Splendida would not say yes to such a table.
 
 ## The rule reader
 
-This is the part that no other part can check, because it says what was asked. `judges/rules.py` has a second reader of rules, written from the help text in Python. It also counts directly in random inputs, by what the words mean, without states. 19,792 rules, 8,229 of them refused by both, 0 different.
+This is the part that no other part can check, because it says what was asked. `judges/rules.py` has a second reader of rules, written from the help text in Python. It also counts directly in random inputs, by what the words mean, without states. 19,792 random rules, 8,229 of them refused by both, 0 different. Later 1,487 rules at the edge of what is one were added ([`edges.txt`](judges/edges.txt), and every byte in every form). With them and 700 random ones: 2,176 rules, 0 different.
 
 ## The whole command
 

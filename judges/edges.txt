@@ -1,0 +1,186 @@
+byte ''
+byte '
+byte '''
+byte 'ab'
+byte '\x4g'
+byte '\xg4'
+byte '\x4'
+byte '\x
+byte '\x41
+byte '\
+byte '\'
+byte 1a
+byte 0x
+byte 0xg
+byte 0X10
+byte 0x1g
+byte 007
+byte -1
+byte +1
+byte 1.0
+byte
+byte 1 2
+byte 1#
+byte 1 #x
+byte 1x
+byte '1'2
+byte '1''2'
+range 5 4
+range 5 5
+range 0 255
+range 4 5
+edge 5 4
+edge 5 5
+edge 0 255
+edge 0 0
+edge 255 255
+edge 4 5
+mask 0 0
+mask 255 255
+mask! 0 0
+mask 1 2
+mask!1 2
+mask ! 1 2
+mask1 2 3
+pair
+pair 1
+pair 1 2
+pair 1 2 3
+pair 1 1
+pair '1''2'
+pair 1'2'
+pair '1'2
+pair→1␍¶2¶
+#a¶pair 1 2
+pair#a¶1 2
+pair 1#a¶2
+pair 1 #a¶#b¶ 2#
+Pair 1 2
+pairs 1 2
+pai 1 2
+1 2
+pair:1 2
+pair, 1 2
+triple 1 2 3
+triple 1 1 1
+triple 1 1 2
+triple 1 2 1
+triple 1 2 2
+triple 1 2
+triple 1 2 3 4
+abab 1 2
+abab 1 1
+abab 1
+abab 1 2 1 2
+span 1 1
+span 1 2
+span 255 0
+escape 1 1
+escape 1 2
+escape 0 255
+text
+text ""
+text "
+text "a
+text "a\
+text "a\"
+text a
+text 'a'
+text "a" b
+text "a"b
+text "a"#x
+text"a"
+text "a" "b"
+text "\\"
+text "'"
+text "\q"
+text "\xzz"
+text "\x1"
+text "\x1g"
+text "\xg1"
+text 65
+text "aaaa"
+text "abab"
+text "abcab"
+text "aabaaab"
+text "\x00\xff"
+text "a¶b"
+x: u32 <= 0
+x: u32 < 0
+x: u32 < 1
+x: u32 <= 1
+x:u32<=5
+x:u32<5
+x : u32 < = 5
+x: u32 =< 5
+x: u32 = 5
+x: u32 > 5
+x: u32 >= 5
+x: u32 == 5
+x: u32
+x: u32 <
+x: u32 <=
+x: u32 <= 5 6
+x: u32 <= x
+x: u32 <= -1
+x: u32 <= 5a
+x: u32 <= 5_
+x: u32 <= 0x10
+x: u32 <= 0xffffffff
+x: u32 <= 0x100000000
+x: u32 <= 4294967294
+x: u32 <= 4294967295
+x: u32 <= 4294967296
+x: u32 < 4294967295
+x: u32 < 4294967296
+x: u32 < 4294967297
+x: u32 <= 18446744073709551616
+x: u32 <= 18446744073709551621
+x: u33 <= 5
+x: u3 <= 5
+x: u
+x:
+x
+: u32 <= 5
+x: u64 <= 5
+x: i32 <= 5
+x: U32 <= 5
+x: u3 2 <= 5
+x: u325
+x: u32 5
+1x: u32 <= 5
+x1: u32 <= 5
+_: u32 <= 5
+_1: u32 <= 5
+Z: u32 <= 5
+z: u32 <= 5
+a: u32 <= 5
+A: u32 <= 5
+0: u32 <= 5
+x!: u32 <= 5
+!x: u32 <= 5
+x y: u32 <= 5
+x-y: u32 <= 5
+result: u32 <= 5
+results: u32 <= 5
+keep: u32 <= 5
+u32: u32 <= 5
+u8: u32 <= 5
+pair: u32 <= 5
+text: u32 <= 5
+x: u32 <= 5 # a
+x: u32 <= 5# a
+# a¶x: u32 <= 5
+x:#a¶u32#b¶<=#c¶5
+ 
+#
+# a
+¶
+!
+@
+[1
+`pair 1 2
+{pair 1 2
+@pair 1 2
+/pair 1 2
+FT0

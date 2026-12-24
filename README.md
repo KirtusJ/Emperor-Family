@@ -105,6 +105,10 @@ Both versions of Humboldt give the same file, byte for byte. It has 1.5 MB. 5 KB
 
 Canary's part is Canary's own: `rows`, `scout`, `check`, `show` and `object`, taken from its folder and not changed.
 
+## Unfinished
+
+Work stopped on 24 December 2026 in the middle of judging. The command and all its texts are complete, and every judge but one ran on this state. `judges/faults.py`, which asks whether the judges would notice a mistake, was not repeated for `emperor.txt` and `splendida.txt` after the last changes. Nobody but the author has looked at any of it.
+
 ## What it cannot do
 
 - **It is an alpha, and one day old.** [How it was judged](JUDGED.md).

@@ -50,7 +50,7 @@ def rules_seen():
     for c in ([H, 'run', root + 'tools/build.txt', '=agents/join/work/faults-rules', '=agents/join/work/canary', '--read', '/home/claude', '--allow', 'programs', '--allow', 'log', '--output', 'archive'],
               [H, 'run', h + 'src/build.hb', 'archive', '--read', h + 'src', '--allow', 'programs', '--output', 'family', '--executable']):
         if subprocess.run(c, capture_output=True).returncode: return None
-    try: return subprocess.run([sys.executable, '-I', root + 'judges/rules.py', './family', '7', '700'], capture_output=True, timeout=120).returncode != 0
+    try: return subprocess.run([sys.executable, '-I', root + 'judges/rules.py', './family', '7', '500', 'first'], capture_output=True, timeout=120).returncode != 0
     except subprocess.TimeoutExpired: return True
 noticed = refused = 0
 if which == 'rules' and rules_seen() is not False: sys.exit('the rules do not even pass without a fault')
