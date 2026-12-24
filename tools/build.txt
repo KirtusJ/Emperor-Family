@@ -1,0 +1,168 @@
+# Builds the family command out of texts. Everything in it is made here from texts, by Humboldt programs. Two steps, because
+# the gate is Humboldt's:
+#   humboldt run tools/build.txt =HERE =CANARY --read FOLDER --allow programs --allow log --output archive
+#   humboldt run HUMBOLDT/src/build.hb archive --read HUMBOLDT/src --allow programs --output family --executable
+# FOLDER holds both this repository and the one of Canary. HERE and CANARY are their paths inside it. Canary's texts are
+# taken from its folder tools as they are.
+use parts
+const TRANSLATOR = 4    # parts of the humboldt command that runs this
+const COMPILER = 6
+# Whose text, its name, and what it gets: powers, how many inputs with 128 more if some may be missing, kept state.
+# The command has all powers, the others none.
+data PROGRAMS = "family\0rule\0maker\0what\0right\0rows\0scout\0check\0show\0object\0"
+data SETUPS = ff 80 00 00 02 00 00 01 00 00 01 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00
+const OURS = 5          # so many of them are from here
+const WHERE = 0         # paths of the two repositories
+const THEIRS = 1
+const USED = 2          # names and texts of all that was read, for the list of sums
+const USED_TO = 3
+
+fn main(here, canary) {
+    if kind(here) == 0 or kind(canary) == 0 { stop("this needs two paths: of this repository and of Canary") }
+    s = list(4)
+    s[WHERE] = here
+    s[THEIRS] = canary
+    s[USED] = bytes(2000000)
+    s[USED_TO] = 0
+    a = bytes(4000000)
+    set4(a, 0, P_ALL)
+    n = 4
+    n = add_part(a, n, host(6, C_PART, 0))
+    n = add_part(a, n, host(6, C_PART, 1))
+    for i in 0 .. 10 {
+        w = nth(PROGRAMS, i)
+        p = compiled(s, w, i < OURS)
+        c = translated(p, SETUPS[3 * i : 3 * i + 3], w)
+        n = add_part(a, n, c)
+        n = add_part(a, n, p)
+        log(join(join(w, ": ", decimal(len(p))), join(" bytes, ", decimal(len(c)), " of machine code\n"), ""))
+    }
+    n = add_part(a, n, instructions(s))
+    n = add_part(a, n, text_of(s, "tools/help.txt", 1))
+    n = add_part(a, n, sums(s))
+    put(a[0 : n])
+}
+fn join(a, b, c) { o = bytes(len(a) + len(b) + len(c)) paste(o, 0, a) paste(o, len(a), b) paste(o, len(a) + len(b), c) return o }
+fn copied(b) { c = bytes(len(b)) paste(c, 0, b) return c }
+fn nth(t, i) { at = 0 while i > 0 { at = find(t, 0, at) + 1 i -= 1 } return t[at : find(t, 0, at)] }
+fn add_part(a, n, d) { set4(a, n, len(d)) paste(a, n + 4, d) return n + 4 + len(d) }
+# A text, from here or from Canary. It is noted down the first time
+fn text_of(s, name, ours) {
+    if ours { path = join(s[WHERE], "/", name) shown = join("family/", name, "") } else { path = join(s[THEIRS], "/", name) shown = join("canary/", name, "") }
+    d = read(path)
+    if kind(d) == 0 { stop("this file is missing: ", path) }
+    u = s[USED]
+    at = 0
+    while at < s[USED_TO] {
+        e = find(u, 0, at)
+        if u[at : e] == shown { return d }
+        at = e + 5 + get4(u, e + 1)
+    }
+    paste(u, at, shown)
+    at += len(shown) + 1
+    set4(u, at, len(d))
+    paste(u, at + 4, d)
+    s[USED_TO] = at + 4 + len(d)
+    return d
+}
+fn cell() {
+    l = bytes(40)
+    set8(l, 0, 0x40000000)
+    set8(l, 8, 4000)
+    set8(l, 16, 0x1ffffff0)
+    set8(l, 24, 1 << 40)
+    host(6, C_FRESH, l)
+}
+fn compiled(s, w, ours) {
+    name = join("tools/", w, ".txt")
+    t = text_of(s, name, ours)
+    more = libraries(s, t, ours)
+    cell()
+    host(6, 0, t)
+    host(6, 1, more)
+    if host(6, C_START, COMPILER) != 0 { stop("the compiler stopped at ", name) }
+    n = host(6, C_ANSWER)
+    o = host(6, C_OUTPUT)
+    if n < 0 { stop(name, ":", decimal(-n), ": ", o) }
+    return copied(o[0 : n])
+}
+fn translated(p, setup, name) {
+    cell()
+    host(6, 0, p)
+    host(6, 1, setup)
+    if host(6, C_START, TRANSLATOR) != 0 { stop("the translator stopped at ", name) }
+    if kind(host(6, C_ANSWER)) == 1 { stop(name, " is refused: ", decimal(host(6, C_ANSWER) & 255), " at ", decimal(host(6, C_ANSWER) >> 8)) }
+    return copied(host(6, C_OUTPUT))
+}
+# Canary's two lists of instructions as bytes, by its own program that reads them
+fn instructions(s) {
+    p = compiled(s, "table", 0)
+    c = translated(p, "\0\x02\0", "table")
+    x = text_of(s, "rules/x86-64.txt", 0)
+    y = text_of(s, "rules/arm64.txt", 0)
+    cell()
+    host(6, C_FILE, p)
+    host(6, 0, x)
+    host(6, 1, y)
+    if host(6, C_START, c) != 0 { stop("the lists of instructions cannot be read") }
+    return copied(host(6, C_OUTPUT))
+}
+# The SHA-256 of every text that was read
+fn sums(s) {
+    p = compiled(s, "sums", 1)
+    c = translated(p, "\0\x01\0", "sums")
+    cell()
+    host(6, C_FILE, p)
+    host(6, 0, s[USED][0 : s[USED_TO]])
+    if host(6, C_START, c) != 0 { stop("the sums cannot be made") }
+    return copied(host(6, C_OUTPUT))
+}
+# ---- `use a, b` at the top of a text, and of what it names. A text from here looks here first and then in Canary's folder
+data HERE_ARE = "emperor\0splendida\0rules\0told\0parts\0"
+data MARK = "#\0library "
+fn begins(a, b) { if len(a) < len(b) { return 0 } return a[0 : len(b)] == b }
+fn libraries(s, t, ours) {
+    all = wanted(s, t, "", ours)
+    at = 0
+    while at < len(all) {
+        e = find(all, '\n', at)
+        if begins(all[at : e], MARK) { all = wanted(s, all[e + 1 : len(all)], all, ours) }
+        at = e + 1
+    }
+    return all
+}
+fn wanted(s, t, all, ours) {
+    at = 0
+    while at < len(t) {
+        e = find(t, '\n', at)
+        if begins(t[at : e], "use ") {
+            all = named(s, t[at + 4 : e], all, ours)
+        } else if at < e { if t[at] != '#' { break } if begins(t[at : e], MARK) { break } }
+        at = e + 1
+    }
+    return all
+}
+fn named(s, l, all, ours) {
+    at = 0
+    while at < len(l) {
+        e = find(l, ',', at)
+        w = l[at : e]
+        at = e + 1
+        while len(w) > 0 { if w[0] > ' ' { break } w = w[1 : len(w)] }
+        while len(w) > 0 { if w[len(w) - 1] > ' ' { break } w = w[0 : len(w) - 1] }
+        if there(all, w) { continue }
+        from = 0
+        if ours { for i in 0 .. count(HERE_ARE, 0) { from = from or nth(HERE_ARE, i) == w } }
+        all = join(all, join(MARK, w, "\n"), join(text_of(s, join("tools/", w, ".txt"), from), "\n", ""))
+    }
+    return all
+}
+fn there(all, w) {
+    at = 0
+    while at < len(all) {
+        e = find(all, '\n', at)
+        if begins(all[at : e], MARK) { if all[at + len(MARK) : e] == w { return 1 } }
+        at = e + 1
+    }
+    return 0
+}

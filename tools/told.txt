@@ -65,7 +65,7 @@ fn _ranges(row, k) {
     }
 }
 fn _outcome(k, states) {
-    if k >> 8 { put(" counts") } else if states == 1 { put(" does not count") }
+    if k >> 8 { put(" counted") } else if states == 1 { put(" not counted") }
     if states > 1 { put(" -> ", decimal(k & 255)) }
 }
 # A number of outputs as one: each with four bytes of length before it

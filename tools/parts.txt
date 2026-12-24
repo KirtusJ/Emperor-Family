@@ -1,0 +1,25 @@
+# Which part of the command is what. build.txt puts them in this order, family.txt uses them.
+# Of each program first the machine code, and behind it the program. Humboldt's gate starts the first two itself.
+const P_RECEIVER = 0
+const P_FAMILY = 2
+const P_RULE = 4
+const P_MAKER = 6
+const P_WHAT = 8
+const P_RIGHT = 10
+const P_ROWS = 12       # from here on the programs are Canary's
+const P_SCOUT = 14
+const P_CHECK = 16
+const P_SHOW = 18
+const P_OBJECT = 20
+const P_TABLE = 22      # Canary's two lists of instructions
+const P_HELP = 23
+const P_TEXTS = 24      # the SHA-256 of every text this was made from
+const P_ALL = 25
+# What a program does with the cell behind its own
+const C_FILE = 5
+const C_FRESH = 6
+const C_START = 7
+const C_ANSWER = 8
+const C_LEFT = 9
+const C_OUTPUT = 10
+const C_PART = 13

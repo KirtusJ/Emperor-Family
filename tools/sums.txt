@@ -1,0 +1,11 @@
+# The SHA-256 of texts. Input: for each its name, a zero, four bytes of length, and its bytes.
+use sha, told
+fn main(d) {
+    at = 0
+    while at < len(d) {
+        e = find(d, 0, at)
+        n = get4(d, e + 1)
+        put(hex_of(sha256(d[e + 5 : e + 5 + n])), "  ", d[at : e], "\n")
+        at = e + 5 + n
+    }
+}

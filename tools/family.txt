@@ -1,0 +1,344 @@
+# One command for the four. It takes a rule, lets each of them answer its own question, and says what they said.
+# It runs their programs one after the other, each in memory of its own and without any power. It decides nothing about machine
+# code itself. What it does is to hand the same bytes to all, and to look whether the same bytes come out at the end.
+use line, parts, sha, module, told
+const WORDS = 0         # the words behind the first
+const COUNTED = 1
+const RULE_FROM = 2
+const NAME = 3
+const FILES = 4         # a list: where the outputs go, or nil
+const STARTED = 5       # how many programs were started, and the steps they took
+const STEPS = 6
+const SAID_NO = 7
+const UNANSWERED = 8
+data OPTIONS = "-o\0--header\0--code\0--module\0--proof\0--policy\0"
+const OBJECT_ = 0 const HEADER_ = 1 const CODE_ = 2 const MODULE_ = 3 const PROOF_ = 4 const POLICY_ = 5
+const ENOUGH = 0x400000000     # steps for one program
+
+fn main() {
+    w = line_words()
+    what = "help"
+    if len(w) > 1 { what = w[1] }
+    if what == "help" or what == "--help" or what == "-h" { put(host(6, C_PART, P_HELP)) return 0 }
+    if what == "texts" { put(host(6, C_PART, P_TEXTS)) return 0 }
+    if what == "version" or what == "--version" { put("0.1.0-alpha\n") return 0 }
+    o = list(9)
+    if not settings(o, w) { return 2 }
+    if what == "make" { return ask(o, 1) }
+    if what == "check" { return ask(o, 0) }
+    if what == "what" { return only_emperor(o) }
+    if what == "rule" { return only_rule(o) }
+    return wrong("there is no command ", what)
+}
+fn wrong(a, b) { host(4, 2, "family: ") host(4, 2, a) host(4, 2, b) host(4, 2, "\n") return 2 }
+fn settings(o, w) {
+    o[WORDS] = list(2)
+    o[COUNTED] = 0
+    o[NAME] = "rule"
+    o[FILES] = list(6)
+    o[STARTED] = 0
+    o[STEPS] = 0
+    o[SAID_NO] = ""
+    o[UNANSWERED] = ""
+    i = 2
+    while i < len(w) {
+        a = w[i]
+        i += 1
+        if len(a) < 2 or a[0] != '-' {
+            if o[COUNTED] == 2 { wrong("too many words: ", a) return 0 }
+            o[WORDS][o[COUNTED]] = a
+            o[COUNTED] = o[COUNTED] + 1
+            continue
+        }
+        if i == len(w) { wrong("something has to follow ", a) return 0 }
+        b = w[i]
+        i += 1
+        if a == "--rule" { o[RULE_FROM] = b continue }
+        if a == "--name" { o[NAME] = b continue }
+        if a == "--output" { a = "-o" }
+        k = option(a)
+        if k < 0 { wrong("this is not understood: ", a) return 0 }
+        o[FILES][k] = b
+    }
+    return 1
+}
+fn option(a) { i = 0 at = 0 while at < len(OPTIONS) { e = find(OPTIONS, 0, at) if OPTIONS[at : e] == a { return i } i += 1 at = e + 1 } return -1 }
+fn copied(b) { c = bytes(len(b)) paste(c, 0, b) return c }
+fn file(name) {
+    d = host(3, name, 268435425)
+    if kind(d) == 0 { wrong("this file cannot be read: ", name) }
+    return d
+}
+# The next word of the line, or nil
+fn word_(o) { if o[COUNTED] == 0 { return nil } a = o[WORDS][0] o[WORDS][0] = o[WORDS][1] o[COUNTED] = o[COUNTED] - 1 return a }
+fn rule_text(o) {
+    if kind(o[RULE_FROM]) == 2 { return file(o[RULE_FROM]) }
+    a = word_(o)
+    if kind(a) == 0 { wrong("this needs a rule. family help shows how", "") }
+    return a
+}
+
+# Runs part k on up to two inputs. 0 if it finished. If not, says why
+fn part(o, k, a, b) {
+    l = bytes(40)
+    set8(l, 0, 0x40000000)
+    set8(l, 8, 4000)
+    set8(l, 16, 0x1ffffff0)
+    set8(l, 24, ENOUGH)
+    host(6, C_FRESH, l)
+    host(6, C_FILE, host(6, C_PART, k + 1))
+    host(6, 0, a)
+    if kind(b) == 2 { host(6, 1, b) }
+    # As bytes, not as a number, so that Humboldt's receiver looks at this code now
+    e = host(6, C_START, host(6, C_PART, k))
+    o[STARTED] = o[STARTED] + 1
+    if e < 3 { o[STEPS] = o[STEPS] + ENOUGH - host(6, C_LEFT) }
+    if e == 0 { return 0 }
+    r = host(6, C_ANSWER)
+    if e == 1 and kind(r) == 1 {
+        if r & 255 == 42 { return wrong(copied(host(6, C_OUTPUT)), "") }
+        if r & 255 == 36 { return wrong("no steps left: this is too large", "") }
+        if r & 255 == 37 { return wrong("no memory left: this is too large", "") }
+    }
+    return wrong("one of its programs could not finish. That is a mistake in it. Part ", decimal(k))
+}
+fn got() { return copied(host(6, C_OUTPUT)) }
+
+# ---- the answers on the screen: a word in the first column, and lines behind it
+fn told(who, text) {
+    put(who, bytes_of(' ', 11 - len(who)))
+    at = 0
+    while at < len(text) {
+        e = find(text, '\n', at)
+        if at > 0 { put("           ") }
+        put(text[at : e], "\n")
+        at = e + 1
+    }
+}
+fn bytes_of(c, n) { o = bytes(n) for i in 0 .. n { o[i] = c } return o }
+fn join2(a, b) { o = bytes(len(a) + len(b)) paste(o, 0, a) paste(o, len(a), b) return o }
+fn join3(a, b, c) { return join2(join2(a, b), c) }
+# What was said, and by whom, for the end. r: 0 yes, 1 no, 2 not answered
+fn noted(o, who, r) {
+    k = SAID_NO
+    if r == 0 { return 0 }
+    if r == 2 { k = UNANSWERED }
+    if len(o[k]) > 0 { o[k] = join2(o[k], ", ") }
+    o[k] = join2(o[k], who)
+    return r
+}
+
+fn only_rule(o) {
+    t = rule_text(o)
+    if kind(t) == 0 { return 2 }
+    if part(o, P_RULE, t, o[NAME]) { return 2 }
+    r = got()
+    put(rest_of(r, 2))
+    f = o[FILES]
+    for i in 0 .. 6 { if kind(f[i]) == 2 { if i != POLICY_ and i != OBJECT_ { return wrong("family rule writes only a policy", "") } if write_file(f[i], part_of(r, 0)) { return 2 } } }
+    return 0
+}
+# What stands behind the first n parts
+fn rest_of(b, n) { at = 0 while n > 0 { at += 4 + get4(b, at) n -= 1 } return b[at : len(b)] }
+fn only_emperor(o) {
+    a = word_(o)
+    if kind(a) == 0 { return wrong("this needs a file of machine code", "") }
+    d = file(a)
+    if kind(d) == 0 { return 2 }
+    if part(o, P_WHAT, d, nil) { return 2 }
+    r = host(6, C_ANSWER)
+    put(got())
+    return 2 * r
+}
+
+fn ask(o, makes) {
+    t = rule_text(o)
+    if kind(t) == 0 { return 2 }
+    code = nil
+    if not makes {
+        a = word_(o)
+        if kind(a) == 0 { return wrong("this needs a file of machine code", "") }
+        code = file(a)
+        if kind(code) == 0 { return 2 }
+    }
+    if o[COUNTED] > 0 { return wrong("too many words: ", o[WORDS][0]) }
+    if part(o, P_RULE, t, o[NAME]) { return 2 }
+    words_ = host(6, C_ANSWER)
+    r = got()
+    if words_ { told("rule", trimmed(t)) told("", rest_of(r, 2)) } else { told("rule", rest_of(r, 2)) }
+    if makes {
+        if words_ { if part(o, P_MAKER, t, nil) { return 2 } code = got() }
+        if not words_ or host(6, C_ANSWER) != 0 {
+            told("code", "none: no way is known here to write code for this rule. `family check` takes code from elsewhere\n")
+            return 2
+        }
+    }
+    if len(code) > 4096 { told("code", "not looked at: it is longer than any function Emperor knows\n") return 2 }
+    unit = " bytes: "
+    if len(code) == 1 { unit = " byte: " }
+    told("code", join3(join3(decimal(len(code)), unit, hex_apart(code)), "\n", ""))
+    put("\n")
+    l = list(6)
+    l[POLICY_] = part_of(r, 0)
+    l[CODE_] = code
+    if asked(o, l, part_of(r, 1)) { return 2 }
+    return ended(o, l)
+}
+fn trimmed(t) {
+    n = len(t)
+    while n > 0 { if t[n - 1] > ' ' { break } n -= 1 }
+    return join2(t[0 : n], "\n")
+}
+# The four questions. l: the outputs, code and policy are there already
+fn asked(o, l, head_) {
+    code = l[CODE_]
+    if part(o, P_WHAT, code, nil) { return 1 }
+    told("Emperor", "What do these bytes compute?\n")
+    noted(o, "Emperor", 2 * host(6, C_ANSWER))
+    told("", got())
+
+    if part(o, P_RIGHT, l[POLICY_], code) { return 1 }
+    told("Splendida", "Is that what the rule says?\n")
+    noted(o, "Splendida", host(6, C_ANSWER))
+    r = got()
+    l[PROOF_] = part_of(r, 0)
+    told("", rest_of(r, 1))
+
+    told("Canary", "Does it touch only what its contract names, keep that contract, and end?\n")
+    r = canary(o, l, head_)
+    if r == 3 { return 1 }
+    noted(o, "Canary", r)
+
+    told("Humboldt", "Did the programs behind these answers stay in their own memory, and end?\n")
+    told("", join3("yes, all ", decimal(o[STARTED]), ". Its receiver looked at the machine code of each before it ran\n"))
+    put("\n")
+    return 0
+}
+# Canary: rows, scout and checker. 0 yes, 1 no, 2 not answered, 3 a mistake that was already told
+fn canary(o, l, head_) {
+    r = proved(o, l, head_, 1)
+    if r != 1 { return r }
+    # The contract of a threshold also promises the result. So ask again without that
+    if find(head_, '=', 0) == len(head_) { return 1 }
+    at = 0
+    while head_[at : at + 5] != "gives" { at += 1 }
+    before = l[MODULE_]
+    r = proved(o, l, join2(head_[0 : at], "gives result <= 1\n"), 0)
+    l[MODULE_] = before
+    if r == 3 { return 3 }
+    return 1
+}
+# first: 1 for the contract that was asked for. For the second only a yes is worth a word
+fn proved(o, l, head_, first) {
+    code = l[CODE_]
+    if len(code) == 0 { told("", "not answered: there are no bytes\n") return 2 }
+    t = join3(head_, "    on x86-64 ", join2(hex_of(code), "\n"))
+    if part(o, P_ROWS, t, "1") { return 3 }
+    m = got()
+    if part(o, P_SCOUT, host(6, C_PART, P_TABLE), m) { return 3 }
+    if host(6, C_ANSWER) != 0 { return refused(got(), head_, first) }
+    m = got()
+    paste(m, len(m) - 32, sha256(m[0 : len(m) - 32]))
+    if part(o, P_CHECK, host(6, C_PART, P_TABLE), m) { return 3 }
+    if host(6, C_ANSWER) != 0 { return refused(got(), head_, first) }
+    facts = got()
+    # Its last number has the mark 1 if nothing shows that the function ends. Then it keeps its contract, perhaps by never coming back
+    if behind(facts, "marks ") & 1 { if first { told("", "no: nothing shows that it ever ends\n") } return 1 }
+    # Bytes no way leads to would have been replaced. Then the answer is about other bytes
+    if own_code(m, 0) != code { told("", "not answered: some of these bytes can never run, and Canary takes no function with such\n") return 2 }
+    if part(o, P_SHOW, m, facts) { return 3 }
+    d = got()
+    # without its first line, which says accepted and for which processor
+    yes = "yes: "
+    if not first { yes = "It keeps this one, which leaves open for which x it gives 1:\n" }
+    told("", join2(yes, d[find(d, '\n', 0) + 2 : len(d)]))
+    l[MODULE_] = m
+    return 0
+}
+# The scout or the checker said: refused: rule R function 0 at P
+fn refused(t, head_, first) {
+    if not first { return 1 }
+    told("", join3("no. At byte ", decimal(behind(t, " at ")), join3(", by its rule ", decimal(behind(t, "rule ")), join2(", it cannot show what this contract promises:\n  ", head_))))
+    return 1
+}
+# The number behind the last w in t
+fn behind(t, w) {
+    n = -1
+    i = 0
+    while i + len(w) <= len(t) { if t[i : i + len(w)] == w { n = number(t[i + len(w) : len(t)]) } i += 1 }
+    return n
+}
+
+# ---- the end: files only if all four said yes
+fn ended(o, l) {
+    f = o[FILES]
+    no = o[SAID_NO]
+    open_ = o[UNANSWERED]
+    if len(no) + len(open_) > 0 {
+        if len(no) > 0 { put("No: ", no, ".") if len(open_) > 0 { put(" ") } }
+        if len(open_) > 0 { put("Not answered: ", open_, ".") }
+        for i in 0 .. 6 { if kind(f[i]) == 2 { put(" Nothing was written.") break } }
+        put("\n")
+        if len(no) > 0 { return 1 }
+        return 2
+    }
+    if part(o, P_OBJECT, l[MODULE_], "object") { return 2 }
+    l[OBJECT_] = got()
+    if held(l[OBJECT_], l[CODE_], o[NAME]) == 0 { return wrong("the object file does not hold these bytes. That is a mistake in this command", "") }
+    if kind(f[HEADER_]) == 2 { if part(o, P_SHOW, l[MODULE_], "header") { return 2 } l[HEADER_] = join2(for_callers(l), got()) }
+    put("All four say yes.")
+    for i in 0 .. 6 {
+        if kind(f[i]) != 2 { continue }
+        if write_file(f[i], l[i]) { return 2 }
+        put(" ", f[i])
+        if i == OBJECT_ { put(" holds these ", decimal(len(l[CODE_])), " bytes as ", o[NAME], ", and nothing a linker has to fill in.") } else { put(" is written.") }
+    }
+    put("\n")
+    return 0
+}
+# What Canary cannot know, and who calls a machine has to
+fn for_callers(l) {
+    p = l[PROOF_]
+    if p[0 : 4] != "SF01" { return "" }
+    t = "/* s: the state, 0 at the beginning. The result: bits 0 to 31 the count, bits 32 to 39 the state behind the last byte.\n   States 0, 1 and so on are stored as "
+    return join3(t, hex_apart(p[6 : len(p)]), " */\n")
+}
+fn write_file(name, d) {
+    r = write(name, d)
+    if kind(r) == 0 { return wrong("this file cannot be written: ", name) }
+    if r == 0 { return wrong("this file cannot be written: ", name) }
+    return 0
+}
+# Reads the object file again: one section with code, exactly these bytes, one name of a function, at its beginning and as long
+# as the bytes, and no section that tells a linker to change anything
+fn held(b, code, name) {
+    if len(b) < 64 { return 0 }
+    at = get8(b, 40)
+    n = get2(b, 60)
+    if get2(b, 58) != 64 or at + 64 * n > len(b) { return 0 }
+    runs = 0
+    names = 0
+    for i in 0 .. n {
+        h = b[at + 64 * i : at + 64 * i + 64]
+        k = get4(h, 4)
+        # 4 and 9: relocations
+        if k == 4 or k == 9 { return 0 }
+        if get8(h, 8) & 4 {
+            if b[get8(h, 24) : get8(h, 24) + get8(h, 32)] != code { return 0 }
+            runs += 1
+        }
+        if k == 2 { names += 1 if symbols_right(b, at, h, len(code) << 8 | len(name)) == 0 { return 0 } if named_in(b, at, h, name) == 0 { return 0 } }
+    }
+    return runs == 1 and names == 1
+}
+# One function: 0 empty, 1 the section, 2 it. Place 0, the size of the code
+fn symbols_right(b, at, h, sizes) {
+    if get8(h, 32) != 72 { return 0 }
+    s = b[get8(h, 24) + 48 : get8(h, 24) + 72]
+    return s[4] == 0x12 and get2(s, 6) == 1 and get8(s, 8) == 0 and get8(s, 16) == sizes >> 8
+}
+fn named_in(b, at, h, name) {
+    t = b[at + 64 * get4(h, 40) : len(b)]
+    from = get8(t, 24) + get4(b, get8(h, 24) + 48)
+    return b[from : from + len(name)] == name and b[from + len(name)] == 0
+}

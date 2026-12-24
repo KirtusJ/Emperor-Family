@@ -154,6 +154,8 @@ fn text_of(t, at, r) {
 }
 fn threshold_of(t, at, name, r) {
     if not _letter(name[0]) or find(name, '!', 0) < len(name) { stop("the rule is not understood: ", name, " cannot be the name of a number") }
+    # Canary reads these words in a contract as something else
+    if name == "result" or name == "keep" or name == "u32" or len(name) > 63 { stop("the rule is not understood: the number cannot be called ", name) }
     at = _skip(t, at)
     if at + 3 > len(t) { _wrong(t, at, "the type u32 is missing") }
     if t[at : at + 3] != "u32" { _wrong(t, at, "there are rules for u32 only") }

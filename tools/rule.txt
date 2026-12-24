@@ -1,0 +1,47 @@
+# Says what a rule asks for. Inputs: the rule in words, or a table FT01, and the name of the function.
+# Output: the policy behind its length, the head for Canary behind its length, and the meaning in words.
+# The answer is 1 for a rule in words, and 0 for a table, for which no code can be written here.
+use rules, splendida, told
+fn main(text, name) {
+    if len(name) == 0 or len(name) > 63 { stop("the name of a function has 1 to 63 letters") }
+    for i in 0 .. len(name) { c = name[i] if not (c >= 'a' and c <= 'z' or c >= 'A' and c <= 'Z' or c == '_' or i > 0 and c >= '0' and c <= '9') { stop("this cannot be the name of a function: ", name) } }
+    if len(text) > 3 { if text[0 : 4] == "FT01" { return table(text, name) } }
+    r = rule_of(text)
+    t = policy_of(r)
+    put_part(t)
+    if r[WHAT] != AT_MOST { fold(t, name) return 1 }
+    n = r[FIRST]
+    x = r[NAME_OF_X]
+    put_part(threshold_head(n, x, name))
+    if n == 0xffffffff { put("1 for every ", x, "\n") return 1 }
+    put("1 for ", x, " from 0 to ", decimal(n), ", 0 for ", x, " from ", decimal(n + 1), " on\n")
+    return 1
+}
+fn table(t, name) {
+    if kind(table_places(t)) == 0 { stop("this begins like a table FT01, but it is none") }
+    put_part(t)
+    fold(t, name)
+    return 0
+}
+# Canary is asked for everything it can show. For a machine: which memory is read, how much, and that nothing else is touched
+fn fold(t, name) {
+    put_part(joined("fn ", name, "(p: read u8[n], n: u32, s: u8) -> u64\n", ""))
+    tell_table(t, "")
+}
+# For a threshold: the result itself, in sums. The result r is 0 or 1. If it is 0 then x >= N + 1, and if it is 1 then x <= N
+fn threshold_head(n, x, name) {
+    a = joined("fn ", name, "(", x)
+    if n == 0xffffffff { return joined(a, ": u32) -> u32 gives result == 1\n", "", "") }
+    k = decimal(n + 1)
+    b = joined(k, "*result + ", x, " >= ")
+    c = joined(decimal(0xffffffff - n), "*result + ", x, " <= 4294967295\n")
+    return joined(a, ": u32) -> u32 gives result <= 1, ", joined(b, k, ", ", c), "")
+}
+fn joined(a, b, c, d) {
+    o = bytes(len(a) + len(b) + len(c) + len(d))
+    paste(o, 0, a)
+    paste(o, len(a), b)
+    paste(o, len(a) + len(b), c)
+    paste(o, len(a) + len(b) + len(c), d)
+    return o
+}

@@ -1,0 +1,18 @@
+family make RULE              writes machine code for a rule and asks all four about it
+family check RULE CODE        the same for machine code from somebody else, a file of plain bytes
+family what CODE              asks Emperor alone: which function are these bytes?
+family rule RULE              says what a rule means
+family texts                  which texts this command was made from
+
+A rule is a word in quotes, or with --rule FILE the content of a file, which can also be a table FT01:
+  "x: u32 <= 7812500"         1 if it holds, else 0
+  "pair '\r' '\n'"            counts these two bytes behind each other. A byte is 13, 0x0d or '\r'
+  text "GET "   triple A B C   abab A B   byte A   range A B   mask M V   mask! M V   edge A B   span A B   escape E T
+
+  -o FILE         the object file (ELF, for a linker). Like all files, only written if all four say yes
+  --name NAME     the name of the function in it. It is called rule if nothing is said
+  --header FILE   how C calls it          --code FILE     its plain bytes
+  --module FILE   Canary's module         --proof FILE    Splendida's certificate: SF01, or the request SP01
+  --policy FILE   what the rule asks for: a table FT01, or SP01 and the number
+
+Exit status: 0 all said yes, 1 one said no, 2 something could not be answered.
