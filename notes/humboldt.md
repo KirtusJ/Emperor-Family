@@ -1,5 +1,7 @@
 # For Humboldt
 
+**Version 0.5 has 1 and 6 done**, looked at on 24 December 2026 with commit `3db856a`: `serve` goes on after a failure, and two functions with one name are refused, with both places. The others are as they were.
+
 Seen in version 0.4, commit `e28bd6b`, on x86-64 Linux. All commands of its README work as printed, both builds give the same bytes, and lines of 5 MB, lists a million deep and texts without an end of line did no harm.
 
 ## 1. `serve` writes garbage after one line has failed
@@ -14,7 +16,7 @@ The answer should be 20, a message, and 25. It is 20 and then about forty bytes 
 
 **Why.** To name the line that failed, the command runs the compiler, in the same cell the program stood in. After that `serve` believes that its own code is still there.
 
-**Repaired** in [a pull request](https://github.com/KirtusJ/Humboldt/pull/1): after a failure the code is brought back into the cell. The command builds itself to the same bytes, and a test does this with the text, with `.hb` and with `--keep`. It passes on Linux and on Windows. The mistake was seen on Windows too, in the same form, by the people who built [Tern](plumbing.md).
+**Repaired** in version 0.5: after a failure the code is brought back into the cell. The mistake was seen on Windows too, in the same form, by the people who built [Tern](plumbing.md).
 
 ## 2. `serve` does not show answers
 

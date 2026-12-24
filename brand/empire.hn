@@ -1,0 +1,90 @@
+# 5a878c604abc992a3428474c2f24d6b045da106bf08f7c43e3d96fd535028247
+# Draws the four together on the ice, by day and in the polar night. Writes day.png and night.png.
+# humboldt run brand/empire.hb LibreBodoni-Regular.ttf --read .. --write brand
+# The folder behind --read holds the clones Emperor, Splendida, Humboldt and Canary. The pictures go to the folder behind --write.
+use draw
+const WIDE = 1440
+const HIGH = 560
+const SEA = 396         # where the sky ends
+
+# Colours: above, at the horizon, far land, its snow, the sea, the ice, its shadows, the sun or the stars
+data DAY = df eb ee  ff fc f5  c3 d9 df  e3 ee f0  a4 c9 d3  ff ff ff  db ea ec  ff dc 93
+data NIGHT = 08 17 26  1d 50 69  14 3b 52  1d 4d 66  27 63 7c  dc ec ef  b9 d9 de  f8 f6 ef
+data INK = 10 24 37
+
+# Mount Erebus, which smokes, and the edge of the shelf ice
+data EREBUS = "1440 337 1364 312 1312 280 1286 272 1260 276 1206 296 1164 312 1108 350 978 378 818 396 1440 396"
+data SNOW = "1286 272 1260 276 1206 296 1164 312 1108 350 978 378 1078 372 1168 352 1206 346 1238 322 1262 326 1282 300"
+data SMOKE = "1278 262 9 1264 252 12 1244 243 15 1218 236 17 1188 231 15 1160 228 11 "
+data SHELF = "0 396 0 372 96 370 112 374 236 372 246 396"
+data SHELF_SIDE = "206 396 200 372 236 372 246 396"
+# The ridge in front, and the shadow behind each of its edges
+data RIDGE = "0 455 70 446 150 462 236 440 330 456 412 436 520 458 610 448 704 433 800 455 884 442 990 458 1080 444 1190 460 1300 446 1440 457 1440 580 0 580"
+data SHADOWS = "70 449 150 465 120 486 16 482/236 443 330 459 300 480 182 476/412 439 520 461 490 482 358 472/704 436 800 458 770 479 650 469/884 445 990 461 960 482 830 478/1080 447 1190 463 1160 484 1026 480/1300 449 1440 460 1410 481 1246 482/"
+# The Southern Cross and the two stars that point to it, as on a map with north above: their places and sizes in sixteenths of a point
+data STARS = "20932 2642 67 20543 1988 61 20865 1493 56 21249 1808 41 21117 2125 31 17798 2208 80 18656 2119 69 "
+
+fn main(font) {
+    if kind(font) == 0 { put("usage: humboldt run brand/empire.hb LibreBodoni-Regular.ttf --read FOLDER --write FOLDER\n") return 1 }
+    t = tables(font)
+    if kind(t) == 0 { put("the font is not a TrueType font with the tables that are needed\n") return 1 }
+    t[EM] = 54
+    t[LINE] = 536
+    return drawn("day.png", t, DAY) + drawn("night.png", t, NIGHT) > 0
+}
+fn colour(k, i) { return k[i * 3 : i * 3 + 3] }
+fn drawn(file, t, k) {
+    c = picture(WIDE, HIGH)
+    sky(c, k)
+    if k == DAY { sun(c, colour(k, 7)) } else { spots(c, STARS, 12, colour(k, 7)) }
+    shape(c, EREBUS, colour(k, 2))
+    shape(c, SNOW, colour(k, 3))
+    spots(c, SMOKE, 16, colour(k, 3))
+    shape(c, SHELF, colour(k, 3))
+    shape(c, SHELF_SIDE, colour(k, 2))
+    shape(c, "0 396 1440 396 1440 480 0 480", colour(k, 4))
+    # The Emperor a head taller, and in front the one who goes first
+    if emblem(c, "Splendida", 300, at_(160, 200)) == 0 { return 1 }
+    if emblem(c, "Emperor", 430, at_(405, 88)) == 0 { return 1 }
+    if emblem(c, "Humboldt", 346, at_(690, 162)) == 0 { return 1 }
+    if emblem(c, "Canary", 280, at_(918, 228)) == 0 { return 1 }
+    outlined(c, RIDGE, -4) filled(c, INK, 256)
+    outlined(c, RIDGE, 3) filled(c, colour(k, 5), 256)
+    at = 0
+    while at < len(SHADOWS) { e = find(SHADOWS, '/', at) shape(c, SHADOWS[at : e], colour(k, 6)) at = e + 1 }
+    if written(c, t, "The Emperor family", WIDE / 2) == 0 { return 1 }
+    filled(c, INK, 256)
+    return saved(c, file)
+}
+fn shape(c, places, ink) { outlined(c, places, 0) return filled(c, ink, 256) }
+fn sky(c, k) {
+    for y in 0 .. HIGH {
+        d = y
+        if d > SEA { d = SEA }
+        for i in 0 .. 3 {
+            v = (k[i] * (SEA - d) + k[i + 3] * d << 16) / SEA
+            for x in 0 .. WIDE { set8(c[POINTS], ((y * WIDE + x) * 3 + i) * 8, v) }
+        }
+    }
+}
+# The sun, and what ice in the air makes of it: a ring, and a second sun on each side
+fn sun(c, ink) {
+    m = at_(170 << 16, 200 << 16)
+    circle(c, m, 143 << 16, 1)
+    circle(c, m, 137 << 16, -1)
+    filled(c, ink, 120)
+    circle(c, m, 30 << 16, 0)
+    for x in 0 .. 2 { circle(c, at_(30 + 280 * x << 16, 200 << 16), 10 << 16, 0) }
+    return filled(c, ink, 256)
+}
+# Discs: across, down and radius of each, where `bits` say how many of 16 stand behind the point
+fn spots(c, t, bits, ink) {
+    i = 0
+    while i < len(t) {
+        x = number(t[i : len(t)]) i = behind(t, i)
+        y = number(t[i : len(t)]) i = behind(t, i)
+        r = number(t[i : len(t)]) i = behind(t, i)
+        circle(c, at_(x << bits, y << bits), r << bits, 0)
+        filled(c, ink, 256)
+    }
+}

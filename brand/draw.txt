@@ -1,0 +1,387 @@
+# Draws with whole numbers: a picture, the emblems of the four, shapes, and letters from a font. For portrait and empire.
+# Colours and places in the picture have 16 bits behind the point.
+use png
+
+# ---- A picture
+const ACROSS = 0        # points in a row
+const ROWS = 1
+const POINTS = 2        # red, green and blue of each point, 8 bytes each
+const COVER = 3         # how the cover of a shape changes at each point. A row has two more, for what lies beyond its end
+fn picture(wide, high) {
+    c = list(4)
+    c[ACROSS] = wide
+    c[ROWS] = high
+    c[POINTS] = bytes(wide * high * 24)
+    c[COVER] = bytes((wide + 2) * high * 8)
+    return c
+}
+# As PNG. 0 if it was written
+fn saved(c, file) {
+    p = bytes(c[ACROSS] * c[ROWS] * 3)
+    for i in 0 .. len(p) { p[i] = whole(get8(c[POINTS], i * 8) + 0x8000, 16) }
+    b = png_write(p, c[ACROSS], c[ROWS], 3)
+    r = write(file, b)
+    if kind(r) != 0 { if r { put(file, ": ", decimal(len(b)), " bytes\n") return 0 } }
+    put(file, " cannot be written\n")
+    return 1
+}
+# Without the bits behind the point, from 0 to 255
+fn whole(v, bits) {
+    if v < 0 { return 0 }
+    v = v >> bits
+    if v > 255 { return 255 }
+    return v
+}
+
+# ---- Shapes: first their outlines, line by line, and then the colour
+# A place in the picture. It may lie a little beside it
+fn at_(x, y) { return x << 32 | y & 0xffffffff }
+fn across(p) { return sar(p, 32) }
+fn down(p) { return (p & 0xffffffff ^ 0x80000000) - 0x80000000 }
+# Each row is cut into 256 lines. Where one meets the outline, all to its right is covered, or not any more.
+fn line(c, a, b) {
+    sign = 1
+    if down(a) > down(b) { x = a a = b b = x sign = -1 }
+    y = down(a)
+    x = across(a)
+    high = down(b) - y
+    wide = across(b) - x
+    i = sar(y + 127, 8)
+    if i < 0 { i = 0 }
+    o = c[COVER]
+    end = c[ACROSS] << 16
+    row = c[ACROSS] + 2
+    while i * 256 + 128 < y + high and i < c[ROWS] * 256 {
+        k = x + wide * (i * 256 + 128 - y) / high
+        if k < 0 { k = 0 }
+        if k > end { k = end }
+        at = ((i >> 8) * row + (k >> 16)) * 8
+        k = k & 0xffff
+        set8(o, at, get8(o, at) + sign * (0x10000 - k))
+        set8(o, at + 8, get8(o, at + 8) + sign * k)
+        i += 1
+    }
+}
+# Colours what the outlines enclose. dense: up to 256. Afterwards there are no outlines
+fn filled(c, ink, dense) {
+    o = c[COVER]
+    p = c[POINTS]
+    at = 0
+    for y in 0 .. c[ROWS] {
+        v = 0
+        n = y * (c[ACROSS] + 2) * 8
+        for x in 0 .. c[ACROSS] {
+            v += get8(o, n)
+            n += 8
+            if v != 0 { blend(p, at, ink, cover(v) * dense >> 8) }
+            at += 24
+        }
+    }
+    c[COVER] = bytes(len(o))
+}
+fn cover(v) { if v < 0 { v = -v } if v > 1 << 24 { v = 1 << 24 } return v >> 8 }
+fn blend(p, at, ink, k) { for j in 0 .. 3 { set8(p, at + 8 * j, (get8(p, at + 8 * j) * (0x10000 - k) >> 16) + ink[j] * k) } }
+# The outline through places written as text, "x y x y", `lower` points further down
+fn outlined(c, t, lower) {
+    first = -1
+    last = 0
+    i = 0
+    while i < len(t) {
+        x = number(t[i : len(t)])
+        i = behind(t, i)
+        next = at_(x << 16, number(t[i : len(t)]) + lower << 16)
+        i = behind(t, i)
+        if first == -1 { first = next } else { line(c, last, next) }
+        last = next
+    }
+    line(c, last, first)
+}
+fn behind(t, i) { i = find(t, ' ', i) while i < len(t) { if t[i] != ' ' { break } i += 1 } return i }
+# A circle, or its upper half: how is 0 for all of it, 1 for the half, -1 for the half the other way around. Two that go different ways
+# leave out what is inside both
+fn circle(c, m, r, how) {
+    first = around(m, r, -3072 * (how < 0))
+    last = first
+    for i in 1 .. 97 - 48 * (how != 0) {
+        next = around(m, r, -i * 64 * (how >= 0) - (3072 - i * 64) * (how < 0))
+        line(c, last, next)
+        last = next
+    }
+    line(c, last, first)
+}
+fn around(m, r, k) { return at_(across(m) + sar(r * swing(k + 1536), 16), down(m) + sar(r * swing(k), 16)) }
+# The sine of k * pi / 3072, with 16 bits behind the point
+fn swing(k) {
+    k = (k % 6144 + 6144) % 6144
+    sign = 1
+    if k >= 3072 { k -= 3072 sign = -1 }
+    if k > 1536 { k = 3072 - k }
+    return sign * (sine(k) * (k * PI / 3072 >> 14) >> 30)
+}
+
+# ---- The emblems, smaller: Lanczos with three lobes, first the rows and then the columns, as Pillow does it
+const MASCOT = 512      # points in a row of mascot.png
+
+# Puts the emblem of a clone into the picture, `side` points wide, its corner at a place of whole points. 0 after saying why not
+fn emblem(c, name, side, place) {
+    b = read(joined(name, "/design/mascot.png"))
+    if kind(b) == 0 { put(name, "/design/mascot.png is missing\n") return 0 }
+    s = png_read(b)
+    if kind(s) == 2 { put(name, "/design/mascot.png cannot be read: ", s, "\n") return 0 }
+    if s[PNG_WIDTH] != MASCOT or s[PNG_HEIGHT] != MASCOT {
+        put(name, "/design/mascot.png is ", decimal(s[PNG_WIDTH]), " x ", decimal(s[PNG_HEIGHT]), ", not 512 x 512\n")
+        return 0
+    }
+    p = s[PNG_POINTS]
+    for i in 0 .. len(p) / 4 {
+        at = i * 4
+        a = p[at + 3]
+        for j in at .. at + 3 { v = p[j] * a + 128 p[j] = v + (v >> 8) >> 8 }
+    }
+    k = shares(side)
+    p = narrowed(narrowed(p, k), k)
+    for y in 0 .. side { over(c, p[y * side * 4 : (y + 1) * side * 4], (down(place) + y) * c[ACROSS] + across(place)) }
+    return 1
+}
+# A row of an emblem. Its colours are multiplied by its alpha already.
+fn over(c, b, x) {
+    p = c[POINTS]
+    for i in 0 .. len(b) / 4 {
+        if get4(b, i * 4) == 0 { continue }
+        clear = 255 - b[i * 4 + 3]
+        for j in 0 .. 3 {
+            at = ((x + i) * 3 + j) * 8
+            set8(p, at, get8(p, at) * clear / 255 + (b[i * 4 + j] << 16))
+        }
+    }
+}
+fn joined(a, b) {
+    o = bytes(len(a) + len(b))
+    paste(o, 0, a)
+    paste(o, len(a), b)
+    return o
+}
+# Each row of MASCOT points becomes a column of as many points as k has shares for.
+fn narrowed(p, k) {
+    high = len(p) / MASCOT / 4
+    side = len(k) / SHARES
+    o = bytes(side * high * 4)
+    for y in 0 .. high {
+        r = p[y * MASCOT * 4 : (y + 1) * MASCOT * 4]
+        for x in 0 .. side { set4(o, (x * high + y) * 4, mixed(r, k[x * SHARES : (x + 1) * SHARES])) }
+    }
+    return o
+}
+# For each new point the first old one, how many there are, and how much each counts, 8 bytes each. All together are 1 << 22.
+const SHARES = 128
+fn shares(side) {
+    o = bytes(side * SHARES)
+    for x in 0 .. side {
+        a = ((2 * x - 5) * MASCOT + side) / (2 * side)
+        if a < 0 { a = 0 }
+        e = ((2 * x + 7) * MASCOT + side) / (2 * side)
+        if e > MASCOT { e = MASCOT }
+        all = 0
+        for i in a .. e { all += lanczos((2 * i + 1) * side - (2 * x + 1) * MASCOT) }
+        k = o[x * SHARES : (x + 1) * SHARES]
+        set8(k, 0, a)
+        set8(k, 8, e - a)
+        for i in a .. e {
+            v = (lanczos((2 * i + 1) * side - (2 * x + 1) * MASCOT) << 23) / all
+            set8(k, (i - a + 2) * 8, sar(v + 1, 1))
+        }
+    }
+    return o
+}
+fn mixed(r, k) {
+    at = get8(k, 0) * 4
+    x = 1 << 21
+    y = x
+    z = x
+    a = x
+    for i in 2 .. get8(k, 8) + 2 {
+        v = get4(r, at)
+        w = get8(k, i * 8)
+        x += (v & 255) * w
+        y += (v >> 8 & 255) * w
+        z += (v >> 16 & 255) * w
+        a += (v >> 24) * w
+        at += 4
+    }
+    return whole(x, 22) | whole(y, 22) << 8 | whole(z, 22) << 16 | whole(a, 22) << 24
+}
+# How much an old point counts whose distance from the new one is n / 1024 new points, with 30 bits behind the point
+fn lanczos(n) {
+    if n < 0 { n = -n }
+    if n >= 3072 { return 0 }
+    return sar(sinc(3 * n) * sinc(n), 30)
+}
+const ONE = 0x40000000
+const PI = 3373259426
+# sin(a) / a for a = n * pi / 3072, not negative
+fn sinc(n) {
+    if n <= 1536 { return sine(n) }
+    k = n % 6144
+    sign = 1
+    if k >= 3072 { k -= 3072 sign = -1 }
+    if k > 1536 { k = 3072 - k }
+    # sin(a) is sin(k * pi / 3072) or minus that.
+    return sign * sine(k) * k / n
+}
+# The same for n up to 1536, as a series
+fn sine(n) {
+    x = n * PI / 3072
+    x = x * x >> 30
+    v = ONE
+    k = 14
+    while k > 0 { v = ONE - (x * v >> 30) / (k * (k + 1)) k -= 2 }
+    return v
+}
+
+# ---- Letters from a TrueType font
+
+const HEAD = 0
+const LOCA = 1
+const GLYF = 2
+const HMTX = 3
+const HHEA = 4
+const CMAP = 5
+const EM = 6            # how large the letters are, in points of the picture
+const LINE = 7          # and the line they stand on
+data TAGS = "headlocaglyfhmtxhheacmap"
+# The tables in this order, or nil if one is missing. EM and LINE are for the caller to set
+fn tables(f) {
+    t = list(8)
+    if len(f) < 12 { return nil }
+    if get4b(f, 0) != 0x10000 { return nil }
+    for i in 0 .. get2b(f, 4) {
+        at = 12 + i * 16
+        if at + 16 > len(f) { return nil }
+        for k in 0 .. 6 {
+            a = get4b(f, at + 8)
+            e = a + get4b(f, at + 12)
+            if f[at : at + 4] == TAGS[k * 4 : k * 4 + 4] and e <= len(f) { t[k] = f[a : e] }
+        }
+    }
+    for k in 0 .. 6 { if kind(t[k]) == 0 { return nil } }
+    return t
+}
+# The number of the outline for character c, or 0
+fn outline(t, c) {
+    m = t[CMAP]
+    for i in 0 .. get2b(m, 2) {
+        s = m[get4b(m, i * 8 + 8) : len(m)]
+        # Format 4: for each range of characters its end, its start, what to add, and where its list begins, if it has one
+        if get2b(s, 0) != 4 { continue }
+        n = get2b(s, 6)
+        at = 14
+        while get2b(s, at) < c { at += 2 }
+        from = get2b(s, at + n + 2)
+        if from > c { continue }
+        l = get2b(s, at + 3 * n + 2)
+        g = c
+        if l > 0 { g = get2b(s, at + 3 * n + 2 + l + 2 * (c - from)) }
+        if g > 0 { return g + get2b(s, at + 2 * n + 2) & 0xffff }
+    }
+    return 0
+}
+fn advance(t, g) {
+    n = get2b(t[HHEA], 34)
+    if g >= n { g = n - 1 }
+    return get2b(t[HMTX], g * 4)
+}
+# How many points of the picture n units of the font are
+fn scaled(t, n) { return n * t[EM] * 65536 / get2b(t[HEAD], 18) }
+# Puts a name around column `middle` into the cover. 0 after saying what is wrong
+fn written(c, t, name, middle) {
+    all = 0
+    for i in 0 .. len(name) { all += advance(t, outline(t, name[i])) }
+    left = (middle << 16) - scaled(t, all) / 2
+    all = 0
+    for i in 0 .. len(name) {
+        g = outline(t, name[i])
+        if g == 0 { put("the font has no letter ", name[i], "\n") return 0 }
+        if contours(c, t, g, left + scaled(t, all)) == 0 { put("the letter ", name[i], " is made of others, which is not read here\n") return 0 }
+        all += advance(t, g)
+    }
+    return 1
+}
+fn signed(v) { return (v ^ 0x8000) - 0x8000 }
+fn contours(c, t, g, left) {
+    if get2b(t[HEAD], 50) { a = get4b(t[LOCA], g * 4) e = get4b(t[LOCA], g * 4 + 4) } else { a = get2b(t[LOCA], g * 2) * 2 e = get2b(t[LOCA], g * 2 + 2) * 2 }
+    if a == e { return 1 }
+    f = t[GLYF][a : e]
+    n = signed(get2b(f, 0))
+    if n < 0 { return 0 }
+    p = places(f, n, t, left)
+    a = 0
+    for i in 0 .. n {
+        e = get2b(f, 10 + i * 2) + 1
+        contour(c, p[a * 16 : e * 16])
+        a = e
+    }
+    return 1
+}
+# The points of an outline with n contours, 16 bytes each: its place, and 1 if the outline goes through it
+fn places(f, n, t, left) {
+    m = bytes(get2b(f, 8 + n * 2) + 1)
+    at = 12 + n * 2 + get2b(f, 10 + n * 2)
+    i = 0
+    while i < len(m) {
+        k = f[at]
+        at += 1
+        again = 0
+        if k & 8 { again = f[at] at += 1 }
+        for j in i .. i + again + 1 { m[j] = k }
+        i += again + 1
+    }
+    x = along(f, at, m, 2)
+    y = along(f, get8(x, len(m) * 8), m, 4)
+    p = bytes(len(m) * 16)
+    for i in 0 .. len(m) {
+        set8(p, i * 16, left + scaled(t, get8(x, i * 8)) << 32 | (t[LINE] << 16) - scaled(t, get8(y, i * 8)))
+        set8(p, i * 16 + 8, m[i] & 1)
+    }
+    return p
+}
+# One coordinate of each point, 8 bytes each, and where the file goes on. short: the flag for a step of one byte, 2 for x and 4 for y
+fn along(f, at, m, short) {
+    o = bytes(len(m) * 8 + 8)
+    v = 0
+    for i in 0 .. len(m) {
+        same = m[i] & short << 3
+        if m[i] & short { if same { v += f[at] } else { v -= f[at] } at += 1 }
+        else if same == 0 { v += signed(get2b(f, at)) at += 2 }
+        set8(o, i * 8, v)
+    }
+    set8(o, len(m) * 8, at)
+    return o
+}
+# Between two points beside the outline there is one on it, in the middle.
+fn middle(a, b) { return at_(across(a) + across(b) >> 1, down(a) + down(b) >> 1) }
+fn contour(c, p) {
+    n = len(p) / 16
+    for i in 0 .. n {
+        j = (i + 1) % n * 16
+        a = get8(p, i * 16)
+        b = get8(p, j)
+        if get8(p, i * 16 + 8) { if get8(p, j + 8) { line(c, a, b) } continue }
+        if get8(p, j + 8) == 0 { b = middle(a, b) }
+        j = (i + n - 1) % n * 16
+        z = get8(p, j)
+        if get8(p, j + 8) == 0 { z = middle(z, a) }
+        curve(c, z, a, b)
+    }
+}
+# From a to z, bent toward b, as 16 lines
+fn curve(c, a, b, z) {
+    last = a
+    for i in 1 .. 17 {
+        k = 16 - i
+        x = (k * k * across(a) + 2 * i * k * across(b) + i * i * across(z)) / 256
+        y = (k * k * down(a) + 2 * i * k * down(b) + i * i * down(z)) / 256
+        next = at_(x, y)
+        line(c, last, next)
+        last = next
+    }
+}

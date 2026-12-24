@@ -11,12 +11,12 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: scarlett-family
+        working-directory: emperor-family
     steps:
       # All of them side by side, as brand/README.md has them
       - uses: actions/checkout@v5
         with:
-          path: scarlett-family
+          path: emperor-family
       - uses: actions/checkout@v5
         with:
           repository: KirtusJ/Emperor
@@ -47,7 +47,7 @@ jobs:
       - name: The programs come from their texts
         run: |
           mkdir ../made
-          for p in check portrait; do
+          for p in check portrait empire; do
             ../Humboldt/humboldt make brand/$p.hn ../made/$p.hb
             cmp ../made/$p.hb brand/$p.hb
             cmp ../made/$p.hn brand/$p.hn
@@ -56,6 +56,5 @@ jobs:
       - name: The pictures come from the program
         run: |
           mkdir ../drawn
-          ../Humboldt/humboldt run brand/portrait.hb ../acr-protocol/docs/LibreBodoni-Regular.ttf --read .. --write ../drawn
-          cmp ../drawn/light.png brand/light.png
-          cmp ../drawn/dark.png brand/dark.png
+          for p in portrait empire; do ../Humboldt/humboldt run brand/$p.hb ../acr-protocol/docs/LibreBodoni-Regular.ttf --read .. --write ../drawn; done
+          for p in light dark day night; do cmp ../drawn/$p.png brand/$p.png; done

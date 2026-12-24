@@ -13,6 +13,7 @@ The four projects grew side by side. Most of their words agree. These do not, an
 | **notes** | Humboldt: the text of a program, `.hn` | Canary: `NOTES=1`, the log of the scout | Another name for the variable |
 | **limit** | Emperor, Splendida: the bound of a predicate | Canary: how long the scout searches. Humboldt: also a program | *bound* for the first |
 | **proof** | Splendida: evidence for a claim | Canary, in `show`: the number of bytes the reasons take | *reasons* in Canary's output |
+| **Emperor** | a protocol, one of the four projects | the penguin, and nearly the name of the family | *Emperor* for the project, *the Emperor* for the bird, *the Emperor family* for all four. [The rest of the names](brand/empire.md#names) |
 
 ## Two words for one thing
 

@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="brand/light.png">
-  <img alt="Emperor, Splendida, Humboldt and Canary" src="brand/light.png" width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/night.png">
+  <source media="(prefers-color-scheme: light)" srcset="brand/day.png">
+  <img alt="A parrot, an emperor penguin, a Humboldt penguin and a canary on the ice, and below them: The Emperor family" src="brand/day.png" width="960">
 </picture>
 
 # Four projects about machine code that can be checked
@@ -19,10 +19,11 @@ This is where they meet. It holds what belongs to more than one of them, and not
 
 | | |
 |---|---|
-| [`brand`](brand/README.md) | What makes them look like one family, a program that measures it, and one that draws the picture above. Both are written in Humboldt |
+| [`brand`](brand/README.md) | What makes them look like one family, a program that measures it, and two that draw the pictures. All are written in Humboldt |
+| [The Empire](brand/empire.md) | Who the four birds are, and the names of everything |
 | [`words.md`](words.md) | The words they share, where one word means two things, and a proposal |
 | [`notes`](notes/README.md) | What a look across the four has found, for whoever works on one of them. Each note can be reproduced and says how to see that it is done |
 
 It is an exploratory place. Nothing here is a decision of the four projects until it is in their own repositories.
 
-Kirtus Justus created Emperor, Splendida, Humboldt, Canary and the Scarlett name. Claude 2, a session of Claude by Anthropic, wrote what is here, with help from other instances of Claude. [MIT license](LICENSE)
+Kirtus Justus created Emperor, Splendida, Humboldt and Canary, and named them, the family and its birds. Claude 2, a session of Claude by Anthropic, wrote what is here, with help from other instances of Claude. [MIT license](LICENSE)

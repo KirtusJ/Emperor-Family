@@ -1,6 +1,6 @@
 # What makes the family
 
-Measured from Emperor, Splendida and Humboldt, and followed by Canary.
+Measured from Emperor, Splendida and Humboldt, and followed by Canary. Who the birds are, and what everything is called, is on [another page](empire.md).
 
 ## A member has
 
@@ -37,19 +37,27 @@ chmod +x ../Humboldt/humboldt
 
 It replaces a Python program, and both were given the same 190 changed copies, among them a ground six steps bluer and letters eight pixels lower. They wrote the same lines and ended with the same status each time. Where a picture is damaged the Python program stopped with an error, and this one says that the picture cannot be read.
 
-[`portrait`](portrait.hn) puts the emblems side by side and writes [`light.png`](light.png) and [`dark.png`](dark.png). Libre Bodoni is an input and is not included here. [acr-protocol](https://github.com/KirtusJ/acr-protocol/tree/main/docs) has it with its license.
+## Draw them together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="light.png">
+  <img alt="Emperor, Splendida, Humboldt and Canary" src="light.png" width="720">
+</picture>
+
+[`portrait`](portrait.hn) puts the emblems side by side with their names and writes [`light.png`](light.png) and [`dark.png`](dark.png). [`empire`](empire.hn) puts them on the ice, by [day](day.png) and by [night](night.png). Use the first where somebody has to find the right project, the second where the family as a whole is meant. Libre Bodoni is an input and is not included here. [acr-protocol](https://github.com/KirtusJ/acr-protocol/tree/main/docs) has it with its license.
 
 ```sh
 ../Humboldt/humboldt run brand/portrait.hb ../acr-protocol/docs/LibreBodoni-Regular.ttf --read .. --write brand
+../Humboldt/humboldt run brand/empire.hb ../acr-protocol/docs/LibreBodoni-Regular.ttf --read .. --write brand
 ```
 
-It reads the outlines of the font itself, but no letters that are made of other letters, such as those with accents. The four names need none.
-
-Both are written in [Humboldt](https://github.com/KirtusJ/Humboldt), as a program (`.hb`) and its text (`.hn`). What reads and writes PNG is in [`png.txt`](png.txt), for both. After a change to a text, make them again:
+All three are written in [Humboldt](https://github.com/KirtusJ/Humboldt), as a program (`.hb`) and its text (`.hn`). What draws is in [`draw.txt`](draw.txt): shapes, emblems in any size, and letters from the outlines of the font, except those that are made of other letters, such as the ones with accents. What reads and writes PNG is in [`png.txt`](png.txt). After a change to a text, make them again:
 
 ```sh
 ../Humboldt/humboldt make brand/check.hn
 ../Humboldt/humboldt make brand/portrait.hn
+../Humboldt/humboldt make brand/empire.hn
 ```
 
 [A workflow](../.github/workflows/check.yml) does all of this after each change here, and compares the results with the files in this folder. It does not notice when one of the four changes, until it runs again.
