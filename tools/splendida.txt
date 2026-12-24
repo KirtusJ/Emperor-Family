@@ -1,0 +1,331 @@
+# Splendida, as a library: does this machine code do what was asked for?
+# It gets a policy and the bytes. It answers that they agree, or gives the least counterexample. It reads the machine code in
+# its own way and shares nothing with emperor.txt, so a mistake in one of them does not hide in the other.
+#   SP01  a number N: 1 for every x <= N, else 0 (docs/interface.md)
+#   FT01  a table of states: what follows each byte in each state, and whether it counts (docs/fold.md)
+#   SF01  the certificate for a table: the byte each state is stored as
+const FOR_SYSTEMV = 1
+const FOR_WINDOWS = 2
+
+# ---- SP01. There are 12 ways to spell such a function: three kinds, a short and a long number, two registers.
+# To read one, take the number from where it would stand, spell the function again, and see whether it is the same.
+fn spelled(how, c) {
+    kind_ = how % 3
+    wide = how / 3 % 2
+    o = bytes(12)
+    n = 0
+    if kind_ < 2 { paste(o, 0, "\x31\xc0") n = 2 }
+    o[n] = 0x83 - 2 * wide
+    o[n + 1] = 0xff - 6 * (how >= 6)
+    if wide { set4(o, n + 2, c) n += 6 } else { o[n + 2] = c & 255 n += 3 }
+    end = "\x0f\x92\xc0\xc3"
+    if kind_ == 1 { end = "\x0f\x96\xc0\xc3" }
+    if kind_ == 2 { end = "\x19\xc0\xf7\xd8\xc3" }
+    paste(o, n, end)
+    return o[0 : n + len(end)]
+}
+# The answer: the smallest x with result 0, up to 2^32, and 2^40 times the convention. Or -1
+fn bound_read(code) {
+    for how in 0 .. 12 {
+        at = 4 - 2 * (how % 3 == 2)
+        wide = how / 3 % 2
+        if at + 1 + 3 * wide > len(code) { continue }
+        c = code[at]
+        if wide { c = get4(code, at) } else if c > 127 { c += 0xffffff00 }
+        if spelled(how, c) == code { return 1 + (how >= 6) << 40 | c + (how % 3 == 1) }
+    }
+    return -1
+}
+# What it says about N and the code, for a caller of one convention: one byte, and behind it perhaps more
+#   0                                      it is x <= N
+#   1, x in four bytes, is, should be      it is not, and x is the least number where they differ
+#   2                                      this is none of the 12 spellings
+#   3, convention                          it takes its number from another register
+fn bound_judged(limit, way, code) {
+    r = bound_read(code)
+    if r < 0 { return "\x02" }
+    if r >> 40 != way { o = bytes(2) o[0] = 3 o[1] = r >> 40 return o }
+    is_ = r & 0xffffffffff
+    if is_ == limit + 1 { return "\0" }
+    # Below the smaller of the two both say 1. There one says 0 for the first time, and the other still 1
+    o = bytes(7)
+    o[0] = 1
+    x = is_
+    if limit + 1 < x { x = limit + 1 }
+    set4(o, 1, x)
+    o[5] = x < is_
+    o[6] = x <= limit
+    return o
+}
+# The reply to a request SP01, as the command `splendida` gives it, with its exit status in front
+fn sp01_reply(b) {
+    if len(b) < 8 { return "\x02" }
+    if b[0 : 4] != "SP01" { return "\x02" }
+    r = bound_judged(get4(b, 4), FOR_SYSTEMV, b[8 : len(b)])
+    if r[0] == 1 { return r }
+    if r[0] != 0 { return "\x02" }
+    o = bytes(1 + len(b))
+    paste(o, 1, b)
+    return o
+}
+
+# ---- FT01: `FT01`, the largest state, and for each state runs of three bytes: up to which byte, the next state, 1 if it
+# counts. Runs rise to 255, and neighbours differ. The places of the states in it, 4 bytes each, or nil if it is no table.
+fn table_places(t) {
+    if len(t) < 5 { return nil }
+    if t[0 : 4] != "FT01" { return nil }
+    states = t[4] + 1
+    p = bytes(4 * states + 4)
+    at = 5
+    for s in 0 .. states {
+        set4(p, 4 * s, at)
+        from = 0
+        said = -1
+        while from < 256 {
+            if at + 3 > len(t) { return nil }
+            now = t[at + 1] | t[at + 2] << 8
+            if t[at] < from or t[at + 1] > t[4] or t[at + 2] > 1 or now == said { return nil }
+            from = t[at] + 1
+            said = now
+            at += 3
+        }
+    }
+    if at != len(t) { return nil }
+    set4(p, 4 * states, at)
+    return p
+}
+# One state of it for all 256 bytes: the next states, and behind them what counts
+fn table_row(t, at, o) {
+    byte = 0
+    while byte < 256 {
+        while byte <= t[at] { o[byte] = t[at + 1] o[256 + byte] = t[at + 2] byte += 1 }
+        at += 3
+    }
+}
+
+# ---- EF01, worked out for one stored state and all 256 bytes at once. A register is a column of 256 values.
+data FRAME_SYSTEMV = 48 89 f9 44 0f b6 d2 89 f2 31 c0 45 31 c9 41 39 d1 73 00 46 0f b6 04 09
+data FRAME_WINDOWS = 45 0f b6 d0 31 c0 45 31 c9 41 39 d1 73 00 46 0f b6 04 09
+data FRAME_END = 41 ff c1 41 39 d1 72 00 49 c1 e2 20 4c 09 d0 c3
+# The part between, or nil. The frame is built for the length it has, and compared
+fn frame_body(way, code) {
+    w = FRAME_SYSTEMV
+    if way == FOR_WINDOWS { w = FRAME_WINDOWS }
+    n = len(code) - len(w) - len(FRAME_END)
+    if n < 6 or n > 114 { return nil }
+    a = bytes(len(w))
+    paste(a, 0, w)
+    a[len(w) - 6] = n + 13
+    b = bytes(len(FRAME_END))
+    paste(b, 0, FRAME_END)
+    b[7] = 256 - (n + 13)
+    if code[0 : len(a)] != a or code[len(a) + n : len(code)] != b { return nil }
+    return code[len(a) : len(a) + n]
+}
+# v: 1032 bytes. Columns 0 r8, 2 r10, 3 r11, and in place of r9, which no body may touch, 1: what is counted.
+# v[1024 + column]: 0 nothing yet, 1 all of it is 0 or 1 whatever comes in, 2 any bytes.
+# 1 if the body is understood to its end and counts once, else 0
+fn columns(body, seed, v) {
+    for i in 0 .. 256 { v[i] = i v[512 + i] = seed }
+    set4(v, 1024, 0x00020002)
+    at = 0
+    while at < len(body) {
+        n = one_rule(body, at, v)
+        if n == 0 { return 0 }
+        at += n
+    }
+    return v[1025] == 1
+}
+# The column an instruction names with three bits, or -1
+fn column_of(k) { if k == 0 or k == 2 or k == 3 { return k } return -1 }
+# One rule for all bytes. Its length, or 0 if it is not one
+fn one_rule(b, at, v) {
+    if at + 3 > len(b) { return 0 }
+    op = b[at + 1]
+    x = column_of(b[at + 2] & 7)
+    y = b[at + 2] >> 3
+    if x < 0 or y < 24 { return 0 }
+    y -= 24
+    if b[at] == 0x44 {
+        # count: once, and only what is 0 or 1
+        if op != 1 or x != 0 or column_of(y) < 0 or v[1025] != 0 { return 0 }
+        if v[1024 + y] != 1 { return 0 }
+        paste(v, 256, v[256 * y : 256 * y + 256])
+        v[1025] = 1
+        return 3
+    }
+    if b[at] == 0x45 {
+        if column_of(y) < 0 { return 0 }
+        known = v[1024 + y]
+        if known == 0 { return 0 }
+        c = v[256 * y : 256 * y + 256]
+        if op == 0x89 {
+            if x != y { paste(v, 256 * x, c) }
+            v[1024 + x] = known
+            return 3
+        }
+        if op & 7 != 1 { return 0 }
+        # a register combined with itself by xor is 0, whatever it was
+        if op == 0x31 and x == y { known = 3 }
+        return behind(2, combined(b[at + 3 : len(b)], v, c, known << 16 | x << 8 | op >> 3))
+    }
+    if b[at] != 0x41 or v[1024 + x] == 0 { return 0 }
+    if op == 0xf6 and y == 3 {
+        for i in 256 * x .. 256 * x + 256 { v[i] = 256 - v[i] & 255 }
+        v[1024 + x] = 2
+        return 3
+    }
+    if op != 0x80 or at + 4 > len(b) { return 0 }
+    c = bytes(256)
+    k = b[at + 3]
+    if k > 0 { for i in 0 .. 256 { c[i] = k } }
+    return behind(3, combined(b[at + 4 : len(b)], v, c, 2 - (k < 2) << 16 | x << 8 | y))
+}
+fn behind(n, more) { if more == 0 { return 0 } return n + more }
+# Column x with column c. how: what is known of c << 16 (3: it is x itself, and the operation xor), x << 8, and the
+# operation as the processor numbers it: 1 or, 4 and, 6 xor, 7 compare. 0 if that is no rule, else 1 and the bytes used of `rest`
+fn combined(rest, v, c, how) {
+    d = how & 255
+    x = how >> 8 & 255
+    known = how >> 16
+    left = v[1024 + x]
+    if left == 0 { return 0 }
+    at = 256 * x
+    if d == 7 { return compared(rest, v, c, at) }
+    if d == 1 {
+        for i in 0 .. 256 { v[at + i] = v[at + i] | c[i] }
+        v[1024 + x] = 2 - (left == 1 and known == 1)
+        return 1
+    }
+    if d == 4 {
+        for i in 0 .. 256 { v[at + i] = v[at + i] & c[i] }
+        v[1024 + x] = 2 - (left == 1 or known == 1)
+        return 1
+    }
+    if d != 6 { return 0 }
+    for i in 0 .. 256 { v[at + i] = v[at + i] ^ c[i] }
+    v[1024 + x] = 2 - (left == 1 and known == 1 or known == 3)
+    return 1
+}
+# A comparison and the set instruction behind it: 41 0f 92 to 97, which stand for < >= == != <= >, and the register that
+# gets the 0 or 1. It writes one byte, so the register has to hold something already
+data HOLDS = 01 06 02 05 03 04        # 1 if smaller, 2 if equal, 4 if larger
+fn compared(rest, v, c, at) {
+    if len(rest) < 4 { return 0 }
+    if rest[0 : 2] != "\x41\x0f" or rest[2] < 0x92 or rest[2] > 0x97 or rest[3] < 0xc0 or rest[3] > 0xc7 { return 0 }
+    z = column_of(rest[3] - 0xc0)
+    if z < 0 { return 0 }
+    if v[1024 + z] == 0 { return 0 }
+    m = HOLDS[rest[2] - 0x92]
+    to = 256 * z
+    for i in 0 .. 256 {
+        a = v[at + i]
+        k = c[i]
+        v[to + i] = m >> (a == k) + 2 * (a > k) & 1
+    }
+    v[1024 + z] = 1
+    return 5
+}
+
+# ---- The proof. An answer begins with `SF01`, or with one of these and what belongs to it.
+const NO_TABLE = 1          # the policy is no FT01
+const NO_CODE = 2           # the code is no EF01 for this convention
+const NO_CERTIFICATE = 3    # the certificate is no SF01 for this table and convention
+const WRONG_STEP = 4        # state, byte, then as stored: next and counts as they should be, next and counts as they are
+const SAME_BYTE = 5         # state, byte, next, its byte: this state would be stored as a byte another one has
+const NOT_REACHED = 6       # state: no way leads to it from state 0, so nothing says how it is stored
+const WRONG_COUNT = 7       # state, byte, should count, does: found on the first way to the next state
+fn said4(a, b, c, d) { o = bytes(4) o[0] = a o[1] = b o[2] = c o[3] = d return o }
+fn said7(w, a, b, c) { o = bytes(7) paste(o, 0, w) o[4] = a o[5] = b o[6] = c return o }
+
+# Looks for the byte each state is stored as. State 0 is stored as 0, and each step that leads to a new state shows the byte
+# of that. So there is no choice, and the first contradiction is the answer: states in the order in which they are found,
+# bytes from 0 to 255. What is found goes through `fold_agrees` before it leaves.
+fn fold_proved(way, code, table) {
+    places = table_places(table)
+    if kind(places) == 0 { return said4(NO_TABLE, 0, 0, 0)[0 : 1] }
+    body = frame_body(way, code)
+    if kind(body) == 0 { return said4(NO_CODE, 0, 0, 0)[0 : 1] }
+    states = table[4] + 1
+    # stored[s]: its byte. have[s]: 1 if it is known. taken[b]: 1 if a state has this byte
+    w = list(5)
+    w[0] = bytes(256)
+    w[1] = bytes(256)
+    w[2] = bytes(256)
+    w[3] = bytes(257)       # the order in which states are found, and how many at 256, less 1
+    w[4] = table
+    w[1][0] = 1
+    w[2][0] = 1
+    i = 0
+    while i <= w[3][256] {
+        s = w[3][i]
+        e = state_followed(w, get4(places, 4 * s), body, s)
+        if len(e) > 0 { return e }
+        i += 1
+    }
+    for s in 0 .. states { if w[1][s] == 0 { return said4(NOT_REACHED, s, 0, 0)[0 : 2] } }
+    o = bytes(6 + states)
+    paste(o, 0, "SF01")
+    o[4] = way
+    o[5] = states - 1
+    paste(o, 6, w[0][0 : states])
+    e = fold_agrees(way, code, table, o)
+    if len(e) > 0 { return e }
+    return o
+}
+fn state_followed(w, at, body, s) {
+    v = bytes(1032)
+    if columns(body, w[0][s], v) == 0 { return said4(NO_CODE, 0, 0, 0)[0 : 1] }
+    row = bytes(512)
+    table_row(w[4], at, row)
+    for b in 0 .. 256 {
+        next = row[b]
+        is_ = v[512 + b]
+        counts = v[256 + b]
+        if w[1][next] {
+            if is_ != w[0][next] or counts != row[256 + b] { return said7(said4(WRONG_STEP, s, b, w[0][next]), row[256 + b], is_, counts) }
+            continue
+        }
+        if counts != row[256 + b] { return said7(said4(WRONG_COUNT, s, b, row[256 + b]), counts, 0, 0)[0 : 5] }
+        if w[2][is_] { return said7(said4(SAME_BYTE, s, b, next), is_, 0, 0)[0 : 5] }
+        w[2][is_] = 1
+        w[0][next] = is_
+        w[1][next] = 1
+        w[3][256] = w[3][256] + 1
+        w[3][w[3][256]] = next
+    }
+    return ""
+}
+# Does the code do what the table says, with the states stored as the certificate says? "" if so, or the first step that is
+# wrong. Every state and every byte is looked at, also states no way leads to.
+fn fold_agrees(way, code, table, c) {
+    places = table_places(table)
+    if kind(places) == 0 { return said4(NO_TABLE, 0, 0, 0)[0 : 1] }
+    if certificate_formed(way, table[4] + 1, c) == 0 { return said4(NO_CERTIFICATE, 0, 0, 0)[0 : 1] }
+    body = frame_body(way, code)
+    if kind(body) == 0 { return said4(NO_CODE, 0, 0, 0)[0 : 1] }
+    for s in 0 .. table[4] + 1 {
+        e = state_agrees(body, c, table, get4(places, 4 * s) << 8 | s)
+        if len(e) > 0 { return e }
+    }
+    return ""
+}
+fn certificate_formed(way, states, c) {
+    if len(c) != 6 + states { return 0 }
+    if c[0 : 4] != "SF01" or c[4] != way or c[5] != states - 1 or c[6] != 0 { return 0 }
+    taken = bytes(256)
+    for i in 6 .. len(c) { if taken[c[i]] { return 0 } taken[c[i]] = 1 }
+    return 1
+}
+fn state_agrees(body, c, table, w) {
+    s = w & 255
+    v = bytes(1032)
+    if columns(body, c[6 + s], v) == 0 { return said4(NO_CODE, 0, 0, 0)[0 : 1] }
+    row = bytes(512)
+    table_row(table, w >> 8, row)
+    for b in 0 .. 256 {
+        next = c[6 + row[b]]
+        if v[512 + b] != next or v[256 + b] != row[256 + b] { return said7(said4(WRONG_STEP, s, b, next), row[256 + b], v[512 + b], v[256 + b]) }
+    }
+    return ""
+}

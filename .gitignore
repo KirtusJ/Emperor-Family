@@ -1,0 +1,6 @@
+/try/
+/work/
+*.hb
+*.hn
+work/
+judges/rust/target/

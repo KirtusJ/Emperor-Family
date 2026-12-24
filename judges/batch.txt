@@ -1,0 +1,71 @@
+# The judged side: answers the cases of judges/rust with emperor.txt and splendida.txt, in the form in which the judge
+# answers them with the originals in Rust.   humboldt run batch.hb CASES --output answers --steps ...
+use emperor, splendida
+
+fn main(d) {
+    at = 0
+    n = 0
+    while at < len(d) {
+        what = d[at]
+        way = d[at + 1]
+        at += 2
+        fields = 2
+        if what == 'E' or what == 'F' { fields = 1 }
+        if what == 'C' { fields = 3 }
+        f = list(3)
+        for i in 0 .. fields { k = get4(d, at) f[i] = d[at + 4 : at + 4 + k] at += 4 + k }
+        if what == 'T' { threshold_answer(way, get4(f[0], 0), f[1]) }
+        if what == 'E' { body_answer(way, f[0]) }
+        if what == 'S' { sized(fold_proved(way, f[0], f[1])) }
+        if what == 'C' { sized(fold_agrees(way, f[0], f[1], f[2])) }
+        if what == 'F' { table_answer(f[0]) }
+        n += 1
+    }
+    return 0
+}
+fn length_of(n) { o = bytes(4) set4(o, 0, n) return o }
+fn sized(b) { put(length_of(len(b)), b) }
+fn eight(n) { o = bytes(8) set8(o, 0, n) return o }
+fn one(n) { o = bytes(1) o[0] = n return o }
+fn threshold_answer(way, limit, code) {
+    o = bytes(80)
+    n = 0
+    r = threshold_read(code)
+    if r >= 0 { o[0] = convention_in(r) set8(o, 1, cutoff_in(r)) n = 9 } else { n = 1 }
+    # the older receiver of Emperor knows System V alone
+    if r >= 0 { if convention_in(r) == SYSTEMV { o[n] = 1 set8(o, n + 1, cutoff_in(r)) n += 8 } }
+    n += 1
+    a = bound_judged(limit, way, code)
+    paste(o, n, a)
+    n += len(a)
+    q = bytes(8 + len(code))
+    paste(q, 0, "SP01")
+    set4(q, 4, limit)
+    paste(q, 8, code)
+    a = sp01_reply(q)
+    sized2(o[0 : n], a)
+}
+fn sized2(a, b) { put(length_of(len(a) + len(b)), a, b) }
+fn body_answer(way, b) {
+    r = bytes(RULES_SIZE)
+    w = fold_read(b, way, r)
+    if w { o = bytes(4) o[0] = w & 255 o[1] = w >> 8 & 255 o[2] = w >> 16 sized(o) return 0 }
+    l = fold_table(r)
+    put(length_of(4 + 4 + len(l[0]) + 4 + len(l[1]) + 4), "\0\0\0\0")
+    sized(l[0])
+    sized(l[1])
+    h = 0
+    for s in 0 .. 256 { for i in 0 .. 256 { h = wmul(h ^ fold_step(r, s, i), 0x01000193) } }
+    put(length_of(h))
+}
+fn table_answer(t) {
+    p = table_places(t)
+    if kind(p) == 0 { sized("\0") return 0 }
+    h = 0
+    row = bytes(512)
+    for s in 0 .. t[4] + 1 {
+        table_row(t, get4(p, 4 * s), row)
+        for i in 0 .. 256 { h = wmul(h ^ (row[i] | row[256 + i] << 8), 0x01000193) }
+    }
+    put(length_of(5), "\x01", length_of(h))
+}

@@ -1,0 +1,13 @@
+[package]
+name = "judge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+emperor-fold = { path = "/home/claude/now/Emperor/languages/x86-64/fold" }
+splendida = { path = "/home/claude/now/Splendida" }
+
+[profile.release]
+overflow-checks = true
+debug-assertions = true
