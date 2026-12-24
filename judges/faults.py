@@ -58,9 +58,9 @@ open_ = []
 for i, (p, n, r) in enumerate(changes[::every]):
     open(f'{which}.txt', 'w').write(text[:p] + r + text[p + n:])
     if which == 'rules':
-        r = rules_seen()
-        if r is None: refused += 1; continue
-        if r: noticed += 1; continue
+        seen = rules_seen()
+        if seen is None: refused += 1; continue
+        if seen: noticed += 1; continue
     elif subprocess.run([H, 'make', 'batch.txt'], capture_output=True).returncode: refused += 1; continue
     for k, *_ in sets:
         q = subprocess.run([H, 'run', 'batch.hb', k, '--steps', '20000000000', '--memory', '1000000000', '--output', 'ours'], capture_output=True)
