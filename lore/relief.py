@@ -143,8 +143,8 @@ def bird(back, wing, colours):
     a, b, c, d, e = colours; body = outline(back + FRONT)
     return Piece([body], [('line', body), ('midnight' if a == 'patch' else 'dusk', outline(wing))] + [(k, outline(v)) for k, v in CHEST] + [(a, outline(PATCH)), (b, outline(GLOW)), (c, outline(SHINE)), (d, outline(BILL)), (e, outline(UNDER))] + EYE, {'ice': 21, 'line': 0})
 def emperor(): return bird([84, 732, 119, 612, 174, 612, 193, 548, 139, 548, 162, 484, 217, 484, 235, 420, 182, 420], [207, 389, -1, 270, 186, 375, 85, 495, 85, -1, 544, 85, 601, 105, 643, 151, -1, 535, 104, 365, 119, 282, 376, 258, 457, 236, 520, 191, 520, 199, 498, 227, 498, 263, 389], ('patch', 'flame', 'light', 'patch', 'flame'))
-# She has no cuts in her back, and the stripe on her bill is lilac, as it is in some of their kind
-def empress(): return bird([84, 732, -1, 112, 628, 142, 520, 182, 420], [207, 389, -1, 270, 186, 375, 85, 495, 85, -1, 544, 85, 601, 105, 643, 151, -1, 535, 104, 365, 119, 282, 376, -1, 262, 452, 232, 536, 190, 610, 152, 560], ('blush', 'ruby', 'white', 'lilac', 'ruby'))
+# Her outlines are those of design/render.py in Empress
+def empress(): return Piece(['M 98 770 C 122 664 196 566 238 462 C 262 402 266 338 288 270 C 326 150 414 80 520 80 C 606 80 660 122 692 176 C 780 150 874 142 920 148 C 852 188 766 248 726 298 C 676 366 700 440 750 522 C 802 606 832 692 830 772 C 756 862 648 930 530 958 C 372 942 212 884 98 770 Z'], [('line', 'M 98 770 C 122 664 196 566 238 462 C 262 402 266 338 288 270 C 326 150 414 80 520 80 C 606 80 660 122 692 176 C 780 150 874 142 920 148 C 852 188 766 248 726 298 C 676 366 700 440 750 522 C 802 606 832 692 830 772 C 756 862 648 930 530 958 C 372 942 212 884 98 770 Z'), ('dusk', 'M 312 286 C 346 178 420 108 516 108 C 566 108 612 126 646 162 C 540 124 408 148 354 300 C 334 372 332 428 298 492 C 262 558 216 618 178 690 L 132 700 C 172 596 246 516 274 440 C 292 390 296 340 312 286 Z'), ('ice', 'M 318 872 C 350 726 474 656 562 556 C 612 498 636 444 648 384 C 662 490 726 562 760 640 C 784 692 796 728 796 766 C 728 838 626 898 526 924 C 454 916 380 896 318 872 Z'), ('white', 'M 318 872 C 350 726 474 656 562 556 C 612 498 636 444 648 384 C 660 488 720 556 750 624 C 710 740 614 846 508 920 C 428 910 374 892 318 872 Z'), ('blush', 'M 268 768 C 366 612 344 402 454 330 C 534 282 594 340 550 436 C 514 520 386 616 268 768 Z'), ('ruby', 'M 268 768 C 372 578 464 536 536 420 C 508 528 388 624 268 768 Z'), ('white', 'M 396 462 C 404 392 430 354 474 346 C 436 372 432 404 422 438 C 412 470 402 486 390 500 Z'), ('lilac', 'M 640 296 C 702 246 806 196 874 170 C 776 224 710 284 674 346 Z'), ('ruby', 'M 674 346 L 660 326 C 700 282 746 248 808 210 C 754 250 710 288 674 346 Z'), ('ice', 'M 480 192 C 500 196 512 190 524 178 C 548 158 590 164 602 194 C 612 224 592 252 562 252 C 534 252 520 234 512 216 C 504 208 492 202 480 192 Z')] + [('pupil', dot(562, 208, 30)), ('white', dot(571, 198, 11))], {'ice': 21, 'line': 0})
 def at(x, y, z=1, turn=0, flip=False):
     def f(c):
         c.translate(x, y)
@@ -155,9 +155,9 @@ def then(*steps):
     def f(c):
         for g in steps: g(c)
     return f
-LANG = then(at(480, 128, .50, -13), at(-500, -905)); CHARLOTTE = then(at(482, 118, .50, -13), at(-500, -872))      # where the crown sits on the head
+LANG = then(at(480, 128, .50, -13), at(-500, -905)); CHARLOTTE = then(at(500, 136, .47, -13), at(-500, -872))      # where the crown sits on the head
 def couple(place_l, place_c): return [(emperor(), place_l), (lang(), then(place_l, LANG)), (empress(), place_c), (charlotte(), then(place_c, CHARLOTTE))]
 if __name__ == '__main__':
     import sys; here = os.path.dirname(os.path.abspath(__file__)); out = lambda n: os.path.join(here, n); only = sys.argv[1:]
     if not only or 'crowns' in only: picture(1000, 1000, [(lang(), at(35, 52, .93))], .75).save(out('crown-lang.png')); picture(1000, 1000, [(charlotte(), at(0, -120))], .75).save(out('crown-charlotte.png'))
-    if not only or 'couple' in only: picture(1900, 1400, couple(at(10, 385), at(1890, 445, .94, 0, True)), .62, (('ice', 31), ('line', 14))).save(out('couple.png'))
+    if not only or 'couple' in only: picture(1900, 1400, couple(at(10, 385), at(1800, 548, .83, 0, True)), .62, (('ice', 31), ('line', 14))).save(out('couple.png'))
