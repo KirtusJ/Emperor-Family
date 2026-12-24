@@ -7,10 +7,9 @@ const COUNTED = 1
 const RULE_FROM = 2
 const NAME = 3
 const FILES = 4         # a list: where the outputs go, or nil
-const STARTED = 5       # how many programs were started, and the steps they took
-const STEPS = 6
-const SAID_NO = 7
-const UNANSWERED = 8
+const STARTED = 5       # how many programs were started
+const SAID_NO = 6
+const UNANSWERED = 7
 data OPTIONS = "-o\0--header\0--code\0--module\0--proof\0--policy\0"
 const OBJECT_ = 0 const HEADER_ = 1 const CODE_ = 2 const MODULE_ = 3 const PROOF_ = 4 const POLICY_ = 5
 const ENOUGH = 0x400000000     # steps for one program
@@ -22,7 +21,7 @@ fn main() {
     if what == "help" or what == "--help" or what == "-h" { put(host(6, C_PART, P_HELP)) return 0 }
     if what == "texts" { put(host(6, C_PART, P_TEXTS)) return 0 }
     if what == "version" or what == "--version" { put("0.1.0-alpha\n") return 0 }
-    o = list(9)
+    o = list(8)
     if not settings(o, w) { return 2 }
     if what == "make" { return ask(o, 1) }
     if what == "check" { return ask(o, 0) }
@@ -37,7 +36,6 @@ fn settings(o, w) {
     o[NAME] = "rule"
     o[FILES] = list(6)
     o[STARTED] = 0
-    o[STEPS] = 0
     o[SAID_NO] = ""
     o[UNANSWERED] = ""
     i = 2
@@ -92,7 +90,6 @@ fn part(o, k, a, b) {
     # As bytes, not as a number, so that Humboldt's receiver looks at this code now
     e = host(6, C_START, host(6, C_PART, k))
     o[STARTED] = o[STARTED] + 1
-    if e < 3 { o[STEPS] = o[STEPS] + ENOUGH - host(6, C_LEFT) }
     if e == 0 { return 0 }
     r = host(6, C_ANSWER)
     if e == 1 and kind(r) == 1 {
@@ -118,6 +115,8 @@ fn told(who, text) {
 fn bytes_of(c, n) { o = bytes(n) for i in 0 .. n { o[i] = c } return o }
 fn join2(a, b) { o = bytes(len(a) + len(b)) paste(o, 0, a) paste(o, len(a), b) return o }
 fn join3(a, b, c) { return join2(join2(a, b), c) }
+# A rule can come from a file of somebody else. Nothing in it may move the cursor
+fn harmless(t) { o = copied(t) for i in 0 .. len(o) { if o[i] < ' ' and o[i] != '\n' or o[i] == 127 { o[i] = '?' } } return o }
 # What was said, and by whom, for the end. r: 0 yes, 1 no, 2 not answered
 fn noted(o, who, r) {
     k = SAID_NO
@@ -165,7 +164,7 @@ fn ask(o, makes) {
     if part(o, P_RULE, t, o[NAME]) { return 2 }
     words_ = host(6, C_ANSWER)
     r = got()
-    if words_ { told("rule", trimmed(t)) told("", rest_of(r, 2)) } else { told("rule", rest_of(r, 2)) }
+    if words_ { told("rule", harmless(trimmed(t))) told("", rest_of(r, 2)) } else { told("rule", rest_of(r, 2)) }
     if makes {
         if words_ { if part(o, P_MAKER, t, nil) { return 2 } code = got() }
         if not words_ or host(6, C_ANSWER) != 0 {

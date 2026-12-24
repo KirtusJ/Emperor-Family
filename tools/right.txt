@@ -30,6 +30,7 @@ fn bound(policy, code) {
 }
 fn wrong_fold(r, policy, code) {
     if r[0] == NO_TABLE { put("not answered: the rule is no table FT01\n") return 2 }
+    if r[0] == NO_CODE { if kind(frame_body(FOR_WINDOWS, code)) == 2 { put("not answered: this takes its inputs as callers of Windows give them\n") return 2 } }
     if r[0] == NO_CODE { put("not answered: this is not one of the functions it can read\n") return 2 }
     if r[0] == NOT_REACHED { put("not answered: no input leads to state ", decimal(r[1]), " of the rule, so nothing says how it would be stored\n") return 2 }
     put("no. In state ", decimal(r[1]), ", byte ")

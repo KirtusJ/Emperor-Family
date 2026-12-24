@@ -20,6 +20,5 @@ const C_FILE = 5
 const C_FRESH = 6
 const C_START = 7
 const C_ANSWER = 8
-const C_LEFT = 9
 const C_OUTPUT = 10
 const C_PART = 13

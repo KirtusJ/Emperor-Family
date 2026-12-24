@@ -17,6 +17,7 @@ fn main(d) {
         if what == 'T' { threshold_answer(way, get4(f[0], 0), f[1]) }
         if what == 'E' { body_answer(way, f[0]) }
         if what == 'S' { sized(fold_proved(way, f[0], f[1])) }
+        if what == 'M' { input_answer(way, f[0], f[1]) }
         if what == 'C' { sized(fold_agrees(way, f[0], f[1], f[2])) }
         if what == 'F' { table_answer(f[0]) }
         n += 1
@@ -68,4 +69,11 @@ fn table_answer(t) {
         for i in 0 .. 256 { h = wmul(h ^ (row[i] | row[256 + i] << 8), 0x01000193) }
     }
     put(length_of(5), "\x01", length_of(h))
+}
+# The first input counted wrong, and what the table counts in it
+fn input_answer(way, code, table) {
+    x = fold_miscounted(way, code, table)
+    if kind(x) == 0 { sized("\0") return 0 }
+    if len(x) == 0 { sized("\x01") return 0 }
+    put(length_of(5 + len(x)), "\x01", length_of(table_counts(table, x)), x)
 }

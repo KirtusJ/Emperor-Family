@@ -337,6 +337,7 @@ fn fold_miscounted(way, code, table) {
     places = table_places(table)
     body = frame_body(way, code)
     if kind(places) == 0 or kind(body) == 0 { return nil }
+    if columns(body, 0, bytes(1032)) == 0 { return nil }
     w = list(7)
     w[0] = body
     w[1] = table
@@ -363,7 +364,8 @@ fn pair_followed(w, i, n) {
     does = w[3]
     if w[4][pair & 255] == 0 {
         v = bytes(1032)
-        if columns(w[0], pair & 255, v) == 0 { stop("this code was understood a moment ago") }
+        # what is understood for one stored state is understood for all
+        columns(w[0], pair & 255, v)
         paste(does, at, v[512 : 768])
         paste(does, at + 256, v[256 : 512])
         w[4][pair & 255] = 1

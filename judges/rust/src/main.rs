@@ -120,6 +120,23 @@ fn fold_error(e: sf::Error) -> Vec<u8> {
         Event { state, byte, expected, actual } => vec![7, state, byte, expected as u8, actual as u8],
     }
 }
+// The first input counted wrong, by carrying whole words along: nothing but the originals' single steps is used
+fn miscounted(way: u8, code: &[u8], table: &[u8], o: &mut Vec<u8>) {
+    let (Ok(c), Ok(t)) = (ef::check(abi_e(way), code), sf::Table::parse(table)) else { o.push(0); return };
+    o.push(1);
+    let mut seen = std::collections::HashSet::from([(0u8, 0u8)]);
+    let mut q = std::collections::VecDeque::from([(0u8, 0u8, vec![], 0u32)]);
+    while let Some((s, r, w, n)) = q.pop_front() {
+        for b in 0..=255u8 {
+            let a = t.step(s, b).unwrap();
+            let (r2, e) = c.step(r, b);
+            let mut v = w.clone();
+            v.push(b);
+            if e != a.event { o.extend((n + a.event as u32).to_le_bytes()); o.extend(v); return }
+            if seen.insert((a.next, r2)) { q.push_back((a.next, r2, v, n + e as u32)) }
+        }
+    }
+}
 fn answers() {
     let mut d = vec![];
     io::stdin().read_to_end(&mut d).unwrap();
@@ -138,6 +155,7 @@ fn answers() {
             b'T' => { let l = u32::from_le_bytes(next().try_into().unwrap()); let c = next(); threshold(way, l, c, &mut o); let k = o.iter().position(|_| true).map(|_| splendida::threshold::prove(abi_t(way), l, c).map(|_| ()).map_err(|e| format!("{e:?}").split([' ', '{']).next().unwrap().to_string())).unwrap(); what = format!("{k:?}") }
             b'E' => { body(way, next(), &mut o); what = if o[0] == 0 { "accepted".into() } else { format!("refused, reason {}", o[0]) } }
             b'S' => { let c = next(); let t = next(); match sf::prove(abi_s(way), c, t) { Ok(p) => o.extend(p.as_bytes()), Err(e) => o.extend(fold_error(e)) } what = if o[0] == b'S' { "certificate".into() } else { format!("answer {}", o[0]) } }
+            b'M' => { let c = next(); let t = next(); miscounted(way, c, t, &mut o); what = match o.len() { 1 if o[0] == 0 => "no code or no table".into(), 1 => "counts everything right".into(), n => format!("wrong first after {} bytes", match n - 5 { 1..=4 => (n - 5).to_string(), 5..=9 => "5 to 9".into(), _ => "10 and more".into() }) } }
             b'C' => { let c = next(); let t = next(); let p = next(); match sf::check(abi_s(way), c, t, p) { Ok(_) => {} Err(e) => o.extend(fold_error(e)) } what = if o.is_empty() { "agrees".into() } else { format!("answer {}", o[0]) } }
             b'F' => {
                 let t = next();
@@ -265,6 +283,14 @@ fn mutants(r: &mut Rng, n: usize) {
         record(b'E', *way, &[&c]);
     }
 }
+// The same, but only what the original refuses: quick
+fn refusals(r: &mut Rng) {
+    for (way, c) in &images(r) {
+        for i in 0..c.len() { for b in 0..=255 { let mut m = c.clone(); m[i] = b; if ef::check(abi_e(*way), &m).is_err() { record(b'E', *way, &[&m]) } } }
+        for k in 0..c.len() { record(b'E', *way, &[&c[..k]]) }
+        for b in 0..=255 { let mut m = c.clone(); m.push(b); record(b'E', *way, &[&m]) }
+    }
+}
 fn bodies(r: &mut Rng, n: usize) {
     for _ in 0..n {
         let way = 1 + r.below(2) as u8;
@@ -332,14 +358,14 @@ fn small_state(r: &mut Rng) -> (u8, Vec<u8>) {
         return (way, c);
     }
 }
-fn proofs(r: &mut Rng, n: usize, certificates: bool) {
+fn proofs(r: &mut Rng, n: usize, kind: u8) {
     for _ in 0..n {
         let (way, mut c) = small_state(r);
         let mut t = table_for(r, way, &c);
         if r.chance(25) { let i = r.below(t.len()); t[i] = r.odd_byte() }
         if r.chance(25) { let i = r.below(c.len()); c[i] = r.byte() }
         let way = if r.chance(40) { 3 - way } else { way };
-        if !certificates { record(b'S', way, &[&c, &t]); continue }
+        if kind != b'C' { record(kind, way, &[&c, &t]); continue }
         let mut p = match sf::prove(abi_s(way), &c, &t) {
             Ok(p) => p.as_bytes().to_vec(),
             Err(_) => { let m = t[4] as usize + 1; let mut p = b"SF01".to_vec(); p.extend([way, (m - 1) as u8]); p.extend((0..m).map(|x| x as u8)); p }
@@ -372,9 +398,11 @@ fn main() {
     match a[2].as_str() {
         "threshold" => threshold_cases(&mut r, n),
         "mutants" => mutants(&mut r, n),
+        "refusals" => refusals(&mut r),
         "bodies" => bodies(&mut r, n),
-        "proofs" => proofs(&mut r, n, false),
-        "certificates" => proofs(&mut r, n, true),
+        "proofs" => proofs(&mut r, n, b'S'),
+        "certificates" => proofs(&mut r, n, b'C'),
+        "inputs" => proofs(&mut r, n, b'M'),
         "tables" => tables(&mut r, n),
         _ => panic!("no such kind"),
     }
