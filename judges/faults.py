@@ -9,8 +9,8 @@ H, J = '/home/claude/now/Humboldt/humboldt', root + 'work/target/release/judge'
 w = root + f'work/faults-{which}'
 os.makedirs(w, exist_ok=True); os.chdir(w)
 EX = '/home/claude/now/Emperor/languages/x86-64/fold/examples/'
-sets = {'emperor': [('threshold', 7, 2000, []), ('refusals', 7, 0, [EX + 'pair-sysv.bin', EX + 'pair-windows.bin']), ('bodies', 7, 150, [])],
-        'splendida': [('threshold', 7, 2000, []), ('tables', 7, 3000, []), ('proofs', 7, 2500, []), ('certificates', 7, 2500, []), ('inputs', 7, 1500, [])]}[which]
+sets = {'emperor': [('threshold', 7, 2000, []), ('typing', 7, 0, []), ('refusals', 7, 3000, [EX + 'pair-sysv.bin', EX + 'pair-windows.bin']), ('bodies', 7, 150, [])],
+        'splendida': [('threshold', 7, 2000, []), ('typing-proofs', 7, 0, []), ('tables', 7, 3000, []), ('proofs', 7, 2500, []), ('certificates', 7, 2500, []), ('inputs', 7, 1500, [])]}[which]
 for k, seed, n, more in sets:
     c = subprocess.run([J, 'cases', k, str(seed), str(n), *more], capture_output=True, check=True).stdout
     open(k, 'wb').write(c)

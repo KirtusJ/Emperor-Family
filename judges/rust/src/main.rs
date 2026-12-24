@@ -154,6 +154,7 @@ fn answers() {
         match kind {
             b'T' => { let l = u32::from_le_bytes(next().try_into().unwrap()); let c = next(); threshold(way, l, c, &mut o); let k = o.iter().position(|_| true).map(|_| splendida::threshold::prove(abi_t(way), l, c).map(|_| ()).map_err(|e| format!("{e:?}").split([' ', '{']).next().unwrap().to_string())).unwrap(); what = format!("{k:?}") }
             b'E' => { body(way, next(), &mut o); what = if o[0] == 0 { "accepted".into() } else { format!("refused, reason {}", o[0]) } }
+            b'A' => { match ef::check(abi_e(way), next()) { Ok(_) => o.extend([0; 4]), Err(e) => { let (r, l) = reason(e.reason); o.extend([r, l, e.offset as u8, 0]) } } what = if o[0] == 0 { "accepted".into() } else { format!("refused, reason {}", o[0]) } }
             b'S' => { let c = next(); let t = next(); match sf::prove(abi_s(way), c, t) { Ok(p) => o.extend(p.as_bytes()), Err(e) => o.extend(fold_error(e)) } what = if o[0] == b'S' { "certificate".into() } else { format!("answer {}", o[0]) } }
             b'M' => { let c = next(); let t = next(); miscounted(way, c, t, &mut o); what = match o.len() { 1 if o[0] == 0 => "no code or no table".into(), 1 => "counts everything right".into(), n => format!("wrong first after {} bytes", match n - 5 { 1..=4 => (n - 5).to_string(), 5..=9 => "5 to 9".into(), _ => "10 and more".into() }) } }
             b'C' => { let c = next(); let t = next(); let p = next(); match sf::check(abi_s(way), c, t, p) { Ok(_) => {} Err(e) => o.extend(fold_error(e)) } what = if o.is_empty() { "agrees".into() } else { format!("answer {}", o[0]) } }
@@ -268,6 +269,7 @@ fn images(r: &mut Rng) -> Vec<(u8, Vec<u8>)> {
     v
 }
 fn mutants(r: &mut Rng, n: usize) {
+    lengths();
     let v = images(r);
     for (way, c) in &v {
         record(b'E', *way, &[c]);
@@ -283,8 +285,62 @@ fn mutants(r: &mut Rng, n: usize) {
         record(b'E', *way, &[&c]);
     }
 }
+// Frames that fit bodies of every length, also too short and too long ones. Their jumps go where one byte can say
+fn lengths() {
+    for way in 1..=2 { for size in 0..=140usize {
+        let mut b = vec![0x45, 0x31, 0xc0, 0x44, 0x01, 0xc0];
+        while b.len() < size { if (size - b.len()) % 3 == 0 { b.extend([0x45, 0x89, 0xc0]) } else { b.extend([0x41, 0x80, 0xc8, 0]) } }
+        b.truncate(size);
+        record(b'E', way, &[&framed(way, &b)]);
+    } }
+}
+// Every rule of the profile behind every combination of what can be known of the three registers, and then each register is
+// counted, so that the answer shows what is known now. Also a second count, and none. kind: A or S
+fn typing(kind: u8) {
+    let set = |z: u8, cc: u8| vec![0x41, 0x0f, cc, 0xc0 + z];
+    let bit = |z: u8| [vec![0x41, 0x80, 0xf8 + z, 1], set(z, 0x94)].concat();
+    let copy = |x: u8, y: u8| vec![0x45, 0x89, 0xc0 + 8 * y + x];
+    let count = |y: u8| vec![0x44, 0x01, 0xc0 + 8 * y];
+    let mut rules: Vec<Vec<u8>> = vec![vec![]];
+    for x in LANES {
+        rules.push(vec![0x41, 0xf6, 0xd8 + x]);
+        for y in LANES {
+            for op in [0x89, 0x21, 0x09, 0x31] { rules.push(vec![0x45, op, 0xc0 + 8 * y + x]) }
+            for z in LANES { rules.push([vec![0x45, 0x39, 0xc0 + 8 * y + x], set(z, 0x92)].concat()) }
+        }
+        for k in [0, 1, 2, 3, 127, 128, 254, 255] {
+            for d in [1, 4, 6] { rules.push(vec![0x41, 0x80, 0xc0 + 8 * d + x, k]) }
+            for z in LANES { rules.push([vec![0x41, 0x80, 0xf8 + x, k], set(z, 0x97)].concat()) }
+        }
+    }
+    for known in 0..12 {
+        let mut before = vec![];
+        if known / 4 > 0 { before.extend(copy(3, 0)) }
+        if known / 4 > 1 { before.extend(bit(3)) }
+        if known & 1 > 0 { before.extend(bit(0)) }
+        if known & 2 > 0 { before.extend(bit(2)) }
+        for r in &rules { for y in LANES { for more in 0..3 {
+            let mut b = [before.clone(), r.clone()].concat();
+            if more != 1 { b.extend(count(y)) }
+            if more == 2 { b.extend(copy(2, 0)); b.extend(bit(2)); b.extend(count(2)) }
+            while b.len() < 6 { b.extend(copy(0, 0)) }
+            let c = framed(1 + known as u8 % 2, &b);
+            if kind == b'A' { record(kind, 1 + known as u8 % 2, &[&c]) } else { record(kind, 1 + known as u8 % 2, &[&c, b"FT01\0\xff\0\0"]) }
+        } } }
+    }
+}
+// Every encoding of three and four bytes that could be a rule, alone in front of a body that is fine
+fn encodings(kind: u8) {
+    let end = [0x45, 0x31, 0xc0, 0x44, 0x01, 0xc0];
+    let mut one = |b: &[u8]| { let c = framed(1, &[b, &end[..]].concat()); if kind == b'A' { record(kind, 1, &[&c]) } else { record(kind, 1, &[&c, b"FT01\0\xff\0\0"]) } };
+    for p in [0x40, 0x41, 0x44, 0x45, 0x46, 0x49, 0x66] { for op in 0..=255 { for m in [0xc0, 0xc2, 0xd0, 0xda, 0xe0, 0xe2, 0xf0, 0xf2, 0xf8, 0xc1, 0xc8, 0xca, 0x82, 0x40, 0x00, 0xd1, 0xd8] { one(&[p, op, m]); one(&[p, op, m, 1]); } } }
+    for m in 0..=255 { for (p, op) in [(0x45, 0x89), (0x45, 0x21), (0x45, 0x09), (0x45, 0x31), (0x45, 0x39), (0x41, 0x80), (0x41, 0xf6), (0x44, 0x01)] { one(&[p, op, m]); one(&[p, op, m, 1]); one(&[p, op, m, 0x41, 0x0f, 0x94, 0xc0]); one(&[p, op, m, 1, 0x41, 0x0f, 0x94, 0xc0]); } }
+    for i in 0..4 { for v in 0..=255 { let mut s = [0x41, 0x0f, 0x94, 0xc2]; s[i] = v; one(&[&[0x41, 0x80, 0xf8, 7][..], &s].concat()); one(&[&[0x45, 0x39, 0xd0][..], &s].concat()); one(&s) } }
+}
 // The same, but only what the original refuses: quick
-fn refusals(r: &mut Rng) {
+fn refusals(r: &mut Rng, n: usize) {
+    lengths();
+    for _ in 0..n { let way = 1 + r.below(2) as u8; let c = framed(way, &random_body(r, false)); if ef::check(abi_e(way), &c).is_err() { record(b'E', way, &[&c]) } }
     for (way, c) in &images(r) {
         for i in 0..c.len() { for b in 0..=255 { let mut m = c.clone(); m[i] = b; if ef::check(abi_e(*way), &m).is_err() { record(b'E', *way, &[&m]) } } }
         for k in 0..c.len() { record(b'E', *way, &[&c[..k]]) }
@@ -398,7 +454,9 @@ fn main() {
     match a[2].as_str() {
         "threshold" => threshold_cases(&mut r, n),
         "mutants" => mutants(&mut r, n),
-        "refusals" => refusals(&mut r),
+        "typing" => { typing(b'A'); encodings(b'A') }
+        "typing-proofs" => { typing(b'S'); encodings(b'S') }
+        "refusals" => refusals(&mut r, n),
         "bodies" => bodies(&mut r, n),
         "proofs" => proofs(&mut r, n, b'S'),
         "certificates" => proofs(&mut r, n, b'C'),

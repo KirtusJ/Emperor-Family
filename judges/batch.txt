@@ -10,11 +10,12 @@ fn main(d) {
         way = d[at + 1]
         at += 2
         fields = 2
-        if what == 'E' or what == 'F' { fields = 1 }
+        if what == 'E' or what == 'F' or what == 'A' { fields = 1 }
         if what == 'C' { fields = 3 }
         f = list(3)
         for i in 0 .. fields { k = get4(d, at) f[i] = d[at + 4 : at + 4 + k] at += 4 + k }
         if what == 'T' { threshold_answer(way, get4(f[0], 0), f[1]) }
+        if what == 'A' { o = bytes(4) w = fold_read(f[0], way, bytes(RULES_SIZE)) o[0] = w & 255 o[1] = w >> 8 & 255 o[2] = w >> 16 sized(o) }
         if what == 'E' { body_answer(way, f[0]) }
         if what == 'S' { sized(fold_proved(way, f[0], f[1])) }
         if what == 'M' { input_answer(way, f[0], f[1]) }

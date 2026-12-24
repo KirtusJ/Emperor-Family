@@ -70,8 +70,8 @@ data LOOP_LOAD = 46 0f b6 04 09
 data LOOP_AGAIN = 41 ff c1 41 39 d1 72
 data LOOP_EXIT = 49 c1 e2 20 4c 09 d0 c3
 
-# What a rule does, 8 bytes each: operation, x, y or 255 for the number k, k, condition, z, its place, its length.
-const RULE = 8
+# What a rule does, 7 bytes each: operation, x, y or 255 for the number k, k, condition, z, its length.
+const RULE = 7
 const COPY = 1
 const NEGATE = 2
 const AND = 3
@@ -79,8 +79,8 @@ const OR = 4
 const XOR = 5
 const TEST = 6
 const COUNT = 7
-const RULES_AT = 8          # r[0]: how many rules, r[1]: the convention, r[2]: where the body begins
-const RULES_SIZE = 312      # 8 and 38 rules
+const RULES_AT = 2          # r[0]: how many rules, r[1]: where the body begins
+const RULES_SIZE = 268      # 2 and 38 rules
 
 # Is b an EF01 function for this convention? 0 if it is, and then r says what it does. r: bytes(RULES_SIZE)
 fn fold_read(b, way, r) {
@@ -105,16 +105,15 @@ fn fold_read(b, way, r) {
     if b[load - 1] != size + 13 { return load - 1 << 16 | DISTANCE }
     if b[e + 7] != 243 - size { return e + 7 << 16 | DISTANCE }
     r[0] = 0
-    r[1] = way
-    r[2] = body
+    r[1] = body
     return body_read(b[0 : e], r)
 }
 fn body_read(b, r) {
     # what r8, r10 and r11 hold: 0 nothing yet, 1 a byte that is 0 or 1, 2 any byte. known[4]: it has counted
-    known = bytes(8)
+    known = bytes(5)
     known[1] = 2
     known[2] = 2
-    at = r[2]
+    at = r[1]
     while at < len(b) {
         o = r[RULES_AT + RULE * r[0] : RULES_AT + RULE * r[0] + RULE]
         why = rule_read(b, at, o)
@@ -122,7 +121,7 @@ fn body_read(b, r) {
         why = rule_typed(o, known)
         if why { return at << 16 | why }
         r[0] = r[0] + 1
-        at += o[7]
+        at += o[6]
     }
     if known[4] == 0 { return at << 16 | NEVER }
     return 0
@@ -142,11 +141,7 @@ fn rule_read(b, at, o) {
     d = m >> 3 & 7
     o[1] = register_in(m & 7)
     o[2] = 255
-    o[3] = 0
-    o[4] = 0
-    o[5] = 0
-    o[6] = at
-    o[7] = 3
+    o[6] = 3
     if o[1] == 0 { return INSTRUCTION }
     if b[at] == 0x44 {
         # add eax, y: the register that is added to is written as r8 is above
@@ -159,7 +154,7 @@ fn rule_read(b, at, o) {
         if op == 0xf6 and d == 3 { o[0] = NEGATE return 0 }
         if op != 0x80 or at + 4 > len(b) { return INSTRUCTION }
         o[3] = b[at + 3]
-        o[7] = 4
+        o[6] = 4
         if d == 4 { o[0] = AND return 0 }
         if d == 1 { o[0] = OR return 0 }
         if d == 6 { o[0] = XOR return 0 }
@@ -185,7 +180,7 @@ fn test_read(b, at, o) {
     o[4] = b[at + 2]
     o[5] = register_in(b[at + 3] & 7)
     if o[5] == 0 { return INSTRUCTION }
-    o[7] = o[7] + 4
+    o[6] = o[6] + 4
     return 0
 }
 # What is known after the rule. 0, or why it is not allowed here

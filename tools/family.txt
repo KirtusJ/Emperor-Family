@@ -29,7 +29,7 @@ fn main() {
     if what == "rule" { return only_rule(o) }
     return wrong("there is no command ", what)
 }
-fn wrong(a, b) { host(4, 2, "family: ") host(4, 2, a) host(4, 2, b) host(4, 2, "\n") return 2 }
+fn wrong(a, b) { host(4, 2, "family: ") host(4, 2, harmless(a)) host(4, 2, harmless(b)) host(4, 2, "\n") return 2 }
 fn settings(o, w) {
     o[WORDS] = list(2)
     o[COUNTED] = 0
@@ -288,7 +288,7 @@ fn ended(o, l) {
     put("All four say yes.")
     for i in 0 .. 6 {
         if kind(f[i]) != 2 { continue }
-        if write_file(f[i], l[i]) { return 2 }
+        if write_file(f[i], l[i]) { put("\n") return 2 }
         put(" ", f[i])
         if i == OBJECT_ { put(" holds these ", decimal(len(l[CODE_])), " bytes as ", o[NAME], ", and nothing a linker has to fill in.") } else { put(" is written.") }
     }
