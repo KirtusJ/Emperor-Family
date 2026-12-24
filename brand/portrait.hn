@@ -1,24 +1,26 @@
-# 9401d95c62e4dd20f541c0d329897f60b13bc87acffb6d6f2eefde567e7cc22d
-# Puts the four emblems side by side, on the two grounds of the family. Writes light.png and dark.png.
+# 29c65b8ef128a1df21984aa5cd089d520fc5dddca31fe57f3dc4abcff3a4d82d
+# Puts the emblems side by side, on the two grounds of the family. Writes light.png and dark.png.
 # humboldt run brand/portrait.hb LibreBodoni-Regular.ttf --read .. --write brand
-# The folder behind --read holds the clones Emperor, Splendida, Humboldt and Canary. The pictures go to the folder behind --write.
+# The folder behind --read holds the clones Emperor, Empress, Splendida, Humboldt and Canary. The pictures go to the folder behind --write.
 use draw
-data NAMES = "Emperor\0Splendida\0Humboldt\0Canary\0"
+data NAMES = "Emperor\0Empress\0Splendida\0Humboldt\0Canary\0"
 # The ground in the upper left and the lower right corner, and the letters
 data LIGHT = f2 f5 f4  ff fc f5  10 24 37
 data DARK = 14 2f 45  08 17 26  f8 f6 ef
 const WIDE = 1440
-const HIGH = 440
-const EACH = 360        # columns for an emblem and its name
-const SIDE = 290        # an emblem
-const TOP = 36
+const HIGH = 360
+const MEMBERS = 5
+const EACH = 288        # columns for an emblem and its name
+const SIDE = 236        # an emblem
+const TOP = 30
+const HER = 206         # Charlotte is smaller than the Emperor
 
 fn main(font) {
     if kind(font) == 0 { put("usage: humboldt run brand/portrait.hb LibreBodoni-Regular.ttf --read FOLDER --write FOLDER\n") return 1 }
     t = tables(font)
     if kind(t) == 0 { put("the font is not a TrueType font with the tables that are needed\n") return 1 }
-    t[EM] = 52
-    t[LINE] = 392
+    t[EM] = 44
+    t[LINE] = 322
     return drawn("light.png", t, LIGHT) + drawn("dark.png", t, DARK) > 0
 }
 fn name(i) {
@@ -30,8 +32,10 @@ fn name(i) {
 fn drawn(file, t, colours) {
     c = picture(WIDE, HIGH)
     ground(c, colours)
-    for i in 0 .. 4 {
-        if emblem(c, name(i), SIDE, at_(i * EACH + (EACH - SIDE) / 2, TOP)) == 0 { return 1 }
+    for i in 0 .. MEMBERS {
+        s = SIDE
+        if name(i) == "Empress" { s = HER }
+        if emblem(c, name(i), s, at_(i * EACH + (EACH - s) / 2, TOP + SIDE - s)) == 0 { return 1 }
         if written(c, t, name(i), i * EACH + EACH / 2) == 0 { return 1 }
     }
     filled(c, colours[6 : 9], 256)

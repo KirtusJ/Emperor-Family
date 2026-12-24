@@ -1,7 +1,7 @@
-# 5a878c604abc992a3428474c2f24d6b045da106bf08f7c43e3d96fd535028247
-# Draws the four together on the ice, by day and in the polar night. Writes day.png and night.png.
+# bcc3639aeca33814526b1a3aa663d137f82df0004c34297b5ac3b1751f892515
+# Draws the five together on the ice, by day and in the polar night. Writes day.png and night.png.
 # humboldt run brand/empire.hb LibreBodoni-Regular.ttf --read .. --write brand
-# The folder behind --read holds the clones Emperor, Splendida, Humboldt and Canary. The pictures go to the folder behind --write.
+# The folder behind --read holds the clones Emperor, Empress, Splendida, Humboldt and Canary. The pictures go to the folder behind --write.
 use draw
 const WIDE = 1440
 const HIGH = 560
@@ -43,11 +43,12 @@ fn drawn(file, t, k) {
     shape(c, SHELF, colour(k, 3))
     shape(c, SHELF_SIDE, colour(k, 2))
     shape(c, "0 396 1440 396 1440 480 0 480", colour(k, 4))
-    # The Emperor a head taller, and in front the one who goes first
-    if emblem(c, "Splendida", 300, at_(160, 200)) == 0 { return 1 }
-    if emblem(c, "Emperor", 430, at_(405, 88)) == 0 { return 1 }
-    if emblem(c, "Humboldt", 346, at_(690, 162)) == 0 { return 1 }
-    if emblem(c, "Canary", 280, at_(918, 228)) == 0 { return 1 }
+    # The Emperor a head taller, the Empress at his side, and in front the one who goes first
+    if emblem(c, "Splendida", 280, at_(44, 216)) == 0 { return 1 }
+    if emblem(c, "Empress", 336, at_(268, 170)) == 0 { return 1 }
+    if emblem(c, "Emperor", 430, at_(516, 86)) == 0 { return 1 }
+    if emblem(c, "Humboldt", 346, at_(812, 162)) == 0 { return 1 }
+    if emblem(c, "Canary", 280, at_(1040, 228)) == 0 { return 1 }
     outlined(c, RIDGE, -4) filled(c, INK, 256)
     outlined(c, RIDGE, 3) filled(c, colour(k, 5), 256)
     at = 0

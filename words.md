@@ -1,6 +1,6 @@
 # Words
 
-The four projects grew side by side. Most of their words agree. These do not, and somebody who comes from one to the other will be led astray.
+The five projects grew side by side. Most of their words agree. These do not, and somebody who comes from one to the other will be led astray.
 
 ## One word, two meanings
 
@@ -13,7 +13,12 @@ The four projects grew side by side. Most of their words agree. These do not, an
 | **notes** | Humboldt: the text of a program, `.hn` | Canary: `NOTES=1`, the log of the scout | Another name for the variable |
 | **limit** | Emperor, Splendida: the bound of a predicate | Canary: how long the scout searches. Humboldt: also a program | *bound* for the first |
 | **proof** | Splendida: evidence for a claim | Canary, in `show`: the number of bytes the reasons take | *reasons* in Canary's output |
-| **Emperor** | a protocol, one of the four projects | the penguin, and nearly the name of the family | *Emperor* for the project, *the Emperor* for the bird, *the Emperor family* for all four. [The rest of the names](brand/empire.md#names) |
+| **Emperor** | a protocol, one of the five projects | the penguin, and nearly the name of the family | *Emperor* for the project, *the Emperor* for the bird, *the Emperor family* for all five. [The rest of the names](brand/README.md#names) |
+| **claim** | Emperor, Splendida: a statement with exact bytes and a bound | Empress: a sentence in ordinary words | *claim* for both, with what it is about: *a claim about these bytes* |
+| **evidence** | Splendida: what lets somebody check a proof again | Empress: numbered lines that somebody supplied, true or not | *supplied lines* for the second where both could be meant |
+| **finding** | the reviews: what a person or a session concluded | Empress: her answer in one word | *answer* for the second. Her [own page](https://github.com/KirtusJ/Empress/blob/main/docs/RECORDS.md) says already that it is not the finding of a review |
+| **REFUTED** | Splendida's `splendida-order`: a counterexample was found and checked | Empress: a language model thinks that the lines contradict the claim | Whoever prints both says whose word it is. Never pass on hers alone |
+| **Empress** | one of the five projects | nearly the word before it in this list | [what to write](brand/README.md#names) |
 
 ## Two words for one thing
 
