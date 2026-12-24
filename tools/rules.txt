@@ -246,5 +246,5 @@ fn two_states(r, s, c) {
     }
     # escape: 1 behind an a that counts itself
     if s { return 0 }
-    return c == a | (c == b) << 8
+    return (c == a) | (c == b) << 8
 }
