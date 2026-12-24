@@ -1,0 +1,61 @@
+name: check
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  family:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scarlett-family
+    steps:
+      # All of them side by side, as brand/README.md has them
+      - uses: actions/checkout@v5
+        with:
+          path: scarlett-family
+      - uses: actions/checkout@v5
+        with:
+          repository: KirtusJ/Emperor
+          path: Emperor
+      - uses: actions/checkout@v5
+        with:
+          repository: KirtusJ/Splendida
+          path: Splendida
+      - uses: actions/checkout@v5
+        with:
+          repository: KirtusJ/Humboldt
+          path: Humboldt
+      - uses: actions/checkout@v5
+        with:
+          repository: KirtusJ/Canary
+          path: Canary
+      # Only for the font
+      - uses: actions/checkout@v5
+        with:
+          repository: KirtusJ/acr-protocol
+          path: acr-protocol
+          sparse-checkout: docs/LibreBodoni-Regular.ttf
+          sparse-checkout-cone-mode: false
+      - run: chmod +x ../Humboldt/humboldt && ../Humboldt/humboldt version
+      - name: The four look like a family
+        run: ../Humboldt/humboldt run brand/check.hb =Emperor =Splendida =Humboldt =Canary --read ..
+      # This also fails if a later Humboldt makes other bytes from the same text. Then make them again.
+      - name: The programs come from their texts
+        run: |
+          mkdir ../made
+          for p in check portrait; do
+            ../Humboldt/humboldt make brand/$p.hn ../made/$p.hb
+            cmp ../made/$p.hb brand/$p.hb
+            cmp ../made/$p.hn brand/$p.hn
+          done
+      # This also fails if one of the four has a new emblem. Then draw them again.
+      - name: The pictures come from the program
+        run: |
+          mkdir ../drawn
+          ../Humboldt/humboldt run brand/portrait.hb ../acr-protocol/docs/LibreBodoni-Regular.ttf --read .. --write ../drawn
+          cmp ../drawn/light.png brand/light.png
+          cmp ../drawn/dark.png brand/dark.png

@@ -26,13 +26,33 @@ The README begins with the wordmark, 720 wide, light or dark as the reader has i
 
 ## Measure it
 
+With clones of the four beside this one:
+
 ```sh
-python3 brand/check.py ../Emperor ../Splendida ../Humboldt ../Canary
+chmod +x ../Humboldt/humboldt
+../Humboldt/humboldt run brand/check.hb =Emperor =Splendida =Humboldt =Canary --read ..
 ```
 
-It names every difference. Eight small changes were made on purpose to see whether it notices them, among them a ground six steps bluer and letters eight pixels lower. It noticed all eight.
+[`check`](check.hn) names every difference and ends with 1 if there is one. A name is that of a folder inside the one behind `--read`. There can be up to four, and a new member is measured in the same way. The program can read what is in that folder and nothing else.
 
-[`portrait.py`](portrait.py) puts the emblems side by side from clones of the four repositories.
+It replaces a Python program, and both were given the same 190 changed copies, among them a ground six steps bluer and letters eight pixels lower. They wrote the same lines and ended with the same status each time. Where a picture is damaged the Python program stopped with an error, and this one says that the picture cannot be read.
+
+[`portrait`](portrait.hn) puts the emblems side by side and writes [`light.png`](light.png) and [`dark.png`](dark.png). Libre Bodoni is an input and is not included here. [acr-protocol](https://github.com/KirtusJ/acr-protocol/tree/main/docs) has it with its license.
+
+```sh
+../Humboldt/humboldt run brand/portrait.hb ../acr-protocol/docs/LibreBodoni-Regular.ttf --read .. --write brand
+```
+
+It reads the outlines of the font itself, but no letters that are made of other letters, such as those with accents. The four names need none.
+
+Both are written in [Humboldt](https://github.com/KirtusJ/Humboldt), as a program (`.hb`) and its text (`.hn`). What reads and writes PNG is in [`png.txt`](png.txt), for both. After a change to a text, make them again:
+
+```sh
+../Humboldt/humboldt make brand/check.hn
+../Humboldt/humboldt make brand/portrait.hn
+```
+
+[A workflow](../.github/workflows/check.yml) does all of this after each change here, and compares the results with the files in this folder. It does not notice when one of the four changes, until it runs again.
 
 ## Where the bird stops
 

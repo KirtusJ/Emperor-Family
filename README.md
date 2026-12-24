@@ -19,7 +19,7 @@ This is where they meet. It holds what belongs to more than one of them, and not
 
 | | |
 |---|---|
-| [`brand`](brand/README.md) | What makes them look like one family, and a script that measures it |
+| [`brand`](brand/README.md) | What makes them look like one family, a program that measures it, and one that draws the picture above. Both are written in Humboldt |
 | [`words.md`](words.md) | The words they share, where one word means two things, and a proposal |
 | [`notes`](notes/README.md) | What a look across the four has found, for whoever works on one of them. Each note can be reproduced and says how to see that it is done |
 

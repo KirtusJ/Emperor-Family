@@ -1,0 +1,738 @@
+# Reads and writes PNG pictures. A text beside this file that begins with `use png` can use:
+#   png_read(b)            a list with the width, the height, the type, the depth and the points: 4 bytes for each, red, green,
+#                          blue and alpha. Of values with 16 bits only the high 8 are kept. If the picture cannot be read, the
+#                          answer is not a list but bytes that say why.
+#   png_head(b)            the same from the first part of the file, without the points
+#   png_write(p, w, h, n)  the file for a picture with n bytes for each point: 1 grey, 2 grey and alpha, 3 colour, 4 colour and alpha
+# All names here begin with png, because a function of the program would replace one of the same name here.
+const PNG_WIDTH = 0
+const PNG_HEIGHT = 1
+const PNG_TYPE = 2
+const PNG_DEPTH = 3
+const PNG_POINTS = 4
+const PNG_EACH = 5      # values in a point
+const PNG_LACED = 6     # 1 if it is interlaced
+const PNG_COLOURS = 7   # the palette
+const PNG_CLEAR = 8     # which colour or colours are transparent
+const PNG_PACKED = 9
+data PNG_START = "\x89PNG\r\n\x1a\n"
+
+# ---- Reading
+
+fn png_head(b) {
+    if len(b) < 8 { return "it is not a PNG file" }
+    if b[0 : 8] != PNG_START { return "it is not a PNG file" }
+    if len(b) < 33 { return "it ends too early" }
+    if get4b(b, 8) != 13 or b[12 : 16] != "IHDR" or get4b(b, 29) != png_crc(png_crcs(), b[12 : 29]) { return "its first part is damaged" }
+    k = b[25]
+    d = b[24]
+    if count("\0\x02\x03\x04\x06", k) == 0 or count("\x01\x02\x04\x08\x10", d) == 0 { return "it has no known type" }
+    if k == 3 and d == 16 or k != 0 and k != 3 and d < 8 or b[26] != 0 or b[27] != 0 or b[28] > 1 { return "it has no known type" }
+    s = list(10)
+    s[PNG_WIDTH] = get4b(b, 16)
+    s[PNG_HEIGHT] = get4b(b, 20)
+    if s[PNG_WIDTH] == 0 or s[PNG_HEIGHT] == 0 { return "it has no points" }
+    s[PNG_TYPE] = k
+    s[PNG_DEPTH] = d
+    s[PNG_EACH] = "\x01\0\x03\x01\x02\0\x04"[k]
+    s[PNG_LACED] = b[28]
+    return s
+}
+fn png_read(b) {
+    s = png_head(b)
+    if kind(s) == 2 { return s }
+    w = s[PNG_WIDTH]
+    h = s[PNG_HEIGHT]
+    # So that it fits into the memory a program has if nobody gives it more.
+    if w > 1000000 or h > 1000000 { return "it is too large" }
+    if w * h * (4 + s[PNG_EACH] * s[PNG_DEPTH] / 8) > 160000000 { return "it is too large" }
+    e = png_parts(s, b)
+    if len(e) > 0 { return e }
+    u = png_unpacked(s[PNG_PACKED], png_size(s))
+    if kind(u) == 0 { return "its points are damaged" }
+    s[PNG_POINTS] = bytes(w * h * 4)
+    at = 0
+    if s[PNG_LACED] { for p in 1 .. 8 { if at >= 0 { at = png_pass(s, u, at, p) } } } else { at = png_pass(s, u, 0, 0) }
+    if at < 0 { return "its points are damaged" }
+    s[PNG_PACKED] = nil
+    return s
+}
+# Collects the parts of the file. Returns what is wrong, or nothing.
+fn png_parts(s, b) {
+    all = bytes(len(b))
+    n = 0
+    t = png_crcs()
+    at = 33
+    k = s[PNG_TYPE]
+    loop {
+        if at + 12 > len(b) { return "it ends too early" }
+        l = get4b(b, at)
+        if at + 12 + l > len(b) { return "it ends too early" }
+        if get4b(b, at + 8 + l) != png_crc(t, b[at + 4 : at + 8 + l]) { return "a check sum in it is wrong" }
+        name = b[at + 4 : at + 8]
+        p = b[at + 8 : at + 8 + l]
+        at += 12 + l
+        if name == "IDAT" { paste(all, n, p) n += l }
+        else if name == "PLTE" { s[PNG_COLOURS] = p }
+        else if name == "tRNS" { if k == 3 or k == 0 and l > 1 or k == 2 and l > 5 { s[PNG_CLEAR] = p } }
+        else if name == "IEND" { break }
+        # A small first letter says that a reader need not know this part.
+        else if name[0] & 32 == 0 { return "it has a part that is not known here" }
+    }
+    if k == 3 and kind(s[PNG_COLOURS]) == 0 { return "it has no palette" }
+    s[PNG_PACKED] = all[0 : n]
+    return ""
+}
+# For the whole picture and for each of the 7 passes of an interlaced one: the first column and row, and the steps to the next.
+data PNG_PASSES = 00 00 01 01  00 00 08 08  04 00 08 08  00 04 04 08  02 00 04 04  00 02 02 04  01 00 02 02  00 01 01 02
+fn png_steps(n, from, by) { return (n - from + by - 1) / by }
+# Bytes in a row of pass p
+fn png_row(s, p) {
+    return (png_steps(s[PNG_WIDTH], PNG_PASSES[p * 4], PNG_PASSES[p * 4 + 2]) * s[PNG_EACH] * s[PNG_DEPTH] + 7) / 8
+}
+# Bytes in all rows, each with the number of its filter in front
+fn png_size(s) {
+    if s[PNG_LACED] == 0 { return (png_row(s, 0) + 1) * s[PNG_HEIGHT] }
+    n = 0
+    for p in 1 .. 8 {
+        l = png_row(s, p)
+        if l > 0 { n += (l + 1) * png_steps(s[PNG_HEIGHT], PNG_PASSES[p * 4 + 1], PNG_PASSES[p * 4 + 3]) }
+    }
+    return n
+}
+# Takes the rows of a pass from u at `at` and puts their points in place. Returns where the next pass starts, or -1.
+fn png_pass(s, u, at, p) {
+    l = png_row(s, p)
+    if l == 0 { return at }
+    before = bytes(l)
+    y = PNG_PASSES[p * 4 + 1]
+    b = (s[PNG_EACH] * s[PNG_DEPTH] + 7) / 8
+    while y < s[PNG_HEIGHT] {
+        r = u[at + 1 : at + 1 + l]
+        if u[at] > 4 { return -1 }
+        png_unfilter(r, before, u[at], b)
+        w = s[PNG_WIDTH] * 4
+        if png_points(s, r, s[PNG_POINTS][y * w + PNG_PASSES[p * 4] * 4 : y * w + w], PNG_PASSES[p * 4 + 2] * 4) == 0 { return -1 }
+        before = r
+        y += PNG_PASSES[p * 4 + 3]
+        at += l + 1
+    }
+    return at
+}
+# r: the row, p: the row before it, f: the filter, b: bytes from a value to the same one of the next point
+fn png_unfilter(r, p, f, b) {
+    n = len(r)
+    if f == 1 { for i in b .. n { r[i] = r[i] + r[i - b] & 255 } return 0 }
+    if f == 2 { for i in 0 .. n { r[i] = r[i] + p[i] & 255 } return 0 }
+    if b > n { b = n }
+    if f == 3 {
+        for i in 0 .. b { r[i] = r[i] + p[i] / 2 & 255 }
+        for i in b .. n { r[i] = r[i] + (r[i - b] + p[i]) / 2 & 255 }
+    }
+    if f == 4 {
+        for i in 0 .. b { r[i] = r[i] + p[i] & 255 }
+        for i in b .. n { r[i] = r[i] + png_near(r[i - b], p[i], p[i - b]) & 255 }
+    }
+}
+# Which of left, above and the one between is nearest to left + above - between
+fn png_near(a, b, c) {
+    x = b - c
+    y = a - c
+    z = x + y
+    if x < 0 { x = -x }
+    if y < 0 { y = -y }
+    if z < 0 { z = -z }
+    if x <= y and x <= z { return a }
+    if y <= z { return b }
+    return c
+}
+# Writes the points of row r to o, one each d bytes. 0 if it has a colour that does not exist.
+fn png_points(s, r, o, d) {
+    at = 0
+    i = 0
+    k = s[PNG_TYPE]
+    if s[PNG_DEPTH] == 8 and k == 6 { while at < len(o) { set4(o, at, get4(r, i)) i += 4 at += d } return 1 }
+    if s[PNG_DEPTH] == 8 and k == 2 and kind(s[PNG_CLEAR]) == 0 {
+        while at < len(o) { set4(o, at, r[i] | r[i + 1] << 8 | r[i + 2] << 16 | 0xff000000) i += 3 at += d }
+        return 1
+    }
+    while at < len(o) {
+        v = png_point(s, r, i)
+        if v < 0 { return 0 }
+        set4(o, at, v)
+        i += 1
+        at += d
+    }
+    return 1
+}
+# Point i of a row as red | green << 8 | blue << 16 | alpha << 24, or -1
+fn png_point(s, r, i) {
+    d = s[PNG_DEPTH]
+    c = s[PNG_CLEAR]
+    n = s[PNG_EACH]
+    i = i * n
+    x = png_value(r, i, d)
+    a = 255
+    if s[PNG_TYPE] == 3 {
+        p = s[PNG_COLOURS]
+        if x * 3 + 3 > len(p) { return -1 }
+        if kind(c) == 2 { if x < len(c) { a = c[x] } }
+        return p[x * 3] | p[x * 3 + 1] << 8 | p[x * 3 + 2] << 16 | a << 24
+    }
+    if n < 3 {
+        if n == 2 { a = png_eight(png_value(r, i + 1, d), d) } else if kind(c) == 2 { if get2b(c, 0) == x { a = 0 } }
+        return png_eight(x, d) * 0x10101 | a << 24
+    }
+    y = png_value(r, i + 1, d)
+    z = png_value(r, i + 2, d)
+    if n == 4 { a = png_eight(png_value(r, i + 3, d), d) }
+    else if kind(c) == 2 { if get2b(c, 0) == x and get2b(c, 2) == y and get2b(c, 4) == z { a = 0 } }
+    return png_eight(x, d) | png_eight(y, d) << 8 | png_eight(z, d) << 16 | a << 24
+}
+# Value i of a row whose values have d bits
+fn png_value(r, i, d) {
+    if d == 8 { return r[i] }
+    if d == 16 { return get2b(r, i * 2) }
+    return r[i * d >> 3] >> 8 - d - (i * d & 7) & (1 << d) - 1
+}
+fn png_eight(v, d) {
+    if d == 16 { return v >> 8 }
+    return v * 255 / ((1 << d) - 1)
+}
+
+# ---- Check sums
+
+fn png_crcs() {
+    t = bytes(1024)
+    for i in 0 .. 256 {
+        c = i
+        for k in 0 .. 8 { c = c >> 1 ^ (c & 1) * 0xedb88320 }
+        set4(t, i * 4, c)
+    }
+    return t
+}
+fn png_crc(t, b) {
+    c = 0xffffffff
+    for i in 0 .. len(b) { c = c >> 8 ^ get4(t, ((c ^ b[i]) & 255) * 4) }
+    return c ^ 0xffffffff
+}
+fn png_adler(b) {
+    x = 1
+    y = 0
+    for i in 0 .. len(b) {
+        x += b[i]
+        y += x
+        if i & 4095 == 4095 { x = x % 65521 y = y % 65521 }
+    }
+    return y % 65521 << 16 | x % 65521
+}
+
+# ---- Unpacking (RFC 1950 and 1951), after inflate.txt of Humboldt OS
+
+const PNG_IN = 0
+const PNG_AT = 1        # the next byte
+const PNG_BITS = 2      # bits taken from the bytes before it. What stands above them is the start of the next byte.
+const PNG_LEFT = 3      # how many
+const PNG_OUT = 4
+const PNG_LONG = 5
+const PNG_LETTERS = 6   # two tables: for each 15 bits the letter << 4 | how many bits it has
+const PNG_WAYS = 7
+# For each letter from 257 on: the length of a repetition less 3, and how many bits more tell the rest
+data PNG_LENGTHS = 00 00 01 00 02 00 03 00 04 00 05 00 06 00 07 00 08 01 0a 01 0c 01 0e 01 10 02 14 02 18 02 1c 02 20 03 28 03 30 03 38 03 40 04 50 04 60 04 70 04 80 05 a0 05 c0 05 e0 05 ff 00
+data PNG_ORDER = 10 11 12 00 08 07 09 06 0a 05 0b 04 0c 03 0d 02 0e 01 0f
+
+# The n bytes that are packed in d, or nil if it is damaged or something else.
+fn png_unpacked(d, n) {
+    if len(d) < 6 { return nil }
+    if d[0] & 15 != 8 or d[1] & 32 != 0 or get2b(d, 0) % 31 != 0 { return nil }
+    z = list(8)
+    # Zeros behind the end, so that 8 bytes can always be read at once
+    z[PNG_IN] = bytes(len(d) + 32)
+    paste(z[PNG_IN], 0, d)
+    z[PNG_AT] = 2
+    z[PNG_BITS] = 0
+    z[PNG_LEFT] = 0
+    z[PNG_OUT] = bytes(n)
+    z[PNG_LONG] = 0
+    z[PNG_LETTERS] = bytes(65536)
+    z[PNG_WAYS] = bytes(65536)
+    last = 0
+    while last == 0 {
+        last = png_bits(z, 1)
+        k = png_bits(z, 2)
+        if k == 3 { return nil }
+        if k == 0 { good = png_plain(z) } else {
+            if k == 1 { good = png_fixed(z) } else { good = png_tables(z) }
+            if good { good = png_letters(z) }
+        }
+        if good == 0 { return nil }
+    }
+    at = z[PNG_AT] - z[PNG_LEFT] / 8
+    if z[PNG_LONG] != n or at + 4 > len(d) { return nil }
+    if get4b(d, at) != png_adler(z[PNG_OUT]) { return nil }
+    return z[PNG_OUT]
+}
+# At least 56 bits. Far behind the end there are only zeros, and png_unpacked sees that the end was passed.
+fn png_fill(z) {
+    at = z[PNG_AT]
+    if at + 8 > len(z[PNG_IN]) { z[PNG_BITS] = 0 z[PNG_LEFT] = 56 return 0 }
+    k = z[PNG_LEFT]
+    z[PNG_BITS] = z[PNG_BITS] | get8(z[PNG_IN], at) << k
+    z[PNG_AT] = at + (63 - k >> 3)
+    z[PNG_LEFT] = k | 56
+}
+fn png_bits(z, n) {
+    png_fill(z)
+    v = z[PNG_BITS]
+    z[PNG_BITS] = v >> n
+    z[PNG_LEFT] = z[PNG_LEFT] - n
+    return v & (1 << n) - 1
+}
+fn png_plain(z) {
+    at = z[PNG_AT] - z[PNG_LEFT] / 8
+    d = z[PNG_IN]
+    if at + 4 > len(d) { return 0 }
+    l = get2(d, at)
+    n = z[PNG_LONG]
+    if l ^ 0xffff != get2(d, at + 2) or at + 4 + l > len(d) or n + l > len(z[PNG_OUT]) { return 0 }
+    paste(z[PNG_OUT], n, d[at + 4 : at + 4 + l])
+    z[PNG_LONG] = n + l
+    z[PNG_AT] = at + 4 + l
+    z[PNG_BITS] = 0
+    z[PNG_LEFT] = 0
+    return 1
+}
+# l: how many bits each letter has. Returns for each number of bits the first code that has it, 4 bytes each, or nil if they do not fit.
+fn png_first(l) {
+    c = bytes(64)
+    v = 0
+    for i in 1 .. 16 {
+        set4(c, i * 4, v)
+        v += count(l, i)
+        if v > 1 << i { return nil }
+        v = v * 2
+    }
+    return c
+}
+# The lowest k bits of v in the other order
+fn png_turned(v, k) {
+    r = 0
+    for i in 0 .. k { r = r << 1 | v >> i & 1 }
+    return r
+}
+fn png_table(t, l) {
+    c = png_first(l)
+    if kind(c) == 0 { return 0 }
+    paste(t, 0, bytes(65536))
+    for i in 0 .. len(l) {
+        k = l[i]
+        if k == 0 { continue }
+        v = get4(c, k * 4)
+        set4(c, k * 4, v + 1)
+        v = png_turned(v, k)
+        while v < 32768 { set2(t, v * 2, i << 4 | k) v += 1 << k }
+    }
+    return 1
+}
+fn png_fixed(z) {
+    l = bytes(288)
+    for i in 0 .. 288 { l[i] = 8 + (i > 143) - (i > 255) * 2 + (i > 279) }
+    png_table(z[PNG_LETTERS], l)
+    l = bytes(30)
+    for i in 0 .. 30 { l[i] = 5 }
+    return png_table(z[PNG_WAYS], l)
+}
+fn png_tables(z) {
+    a = png_bits(z, 5) + 257
+    b = png_bits(z, 5) + 1
+    n = png_bits(z, 4) + 4
+    l = bytes(19)
+    for i in 0 .. n { l[PNG_ORDER[i]] = png_bits(z, 3) }
+    t = z[PNG_WAYS]
+    if png_table(t, l) == 0 { return 0 }
+    l = bytes(a + b)
+    i = 0
+    while i < a + b {
+        png_fill(z)
+        k = get2(t, (z[PNG_BITS] & 32767) * 2)
+        if k == 0 { return 0 }
+        png_bits(z, k & 15)
+        k = k >> 4
+        if k < 16 { l[i] = k i += 1 continue }
+        v = 0
+        if k == 16 { if i == 0 { return 0 } v = l[i - 1] n = png_bits(z, 2) + 3 } else if k == 17 { n = png_bits(z, 3) + 3 } else { n = png_bits(z, 7) + 11 }
+        if i + n > a + b { return 0 }
+        for j in i .. i + n { l[j] = v }
+        i += n
+    }
+    return png_table(z[PNG_LETTERS], l[0 : a]) and png_table(t, l[a : a + b])
+}
+# Letters and repetitions up to the letter 256, which ends a block
+fn png_letters(z) {
+    d = z[PNG_IN]
+    at = z[PNG_AT]
+    v = z[PNG_BITS]
+    k = z[PNG_LEFT]
+    o = z[PNG_OUT]
+    n = z[PNG_LONG]
+    loop {
+        # as in png_fill. A letter, a way and what belongs to them have at most 48 bits.
+        if at + 8 > len(d) { return 0 }
+        v = v | get8(d, at) << k
+        at += 63 - k >> 3
+        k = k | 56
+        e = get2(z[PNG_LETTERS], (v & 32767) * 2)
+        if e == 0 { return 0 }
+        v = v >> (e & 15)
+        k -= e & 15
+        e = e >> 4
+        if e < 256 { if n == len(o) { return 0 } o[n] = e n += 1 continue }
+        if e == 256 { break }
+        if e > 285 { return 0 }
+        x = PNG_LENGTHS[e * 2 - 513]
+        l = PNG_LENGTHS[e * 2 - 514] + 3 + (v & (1 << x) - 1)
+        v = v >> x
+        k -= x
+        e = get2(z[PNG_WAYS], (v & 32767) * 2)
+        if e == 0 or e >= 480 { return 0 }
+        v = v >> (e & 15)
+        k -= e & 15
+        e = e >> 4
+        x = 0
+        if e > 3 { x = (e >> 1) - 1 e = 2 + (e & 1) << x }
+        e = n - 1 - e - (v & (1 << x) - 1)
+        v = v >> x
+        k -= x
+        if e < 0 or n + l > len(o) { return 0 }
+        # What it repeats may begin with what it writes. Then there is twice as much to take each time.
+        while l > 0 { x = n - e if x > l { x = l } paste(o, n, o[e : e + x]) n += x l -= x }
+    }
+    z[PNG_AT] = at
+    z[PNG_BITS] = v
+    z[PNG_LEFT] = k
+    z[PNG_LONG] = n
+    return 1
+}
+
+# ---- Writing
+
+fn png_write(p, w, h, n) {
+    d = png_packed(png_filtered(p, w * n, n))
+    o = bytes(len(d) + 57)
+    paste(o, 0, PNG_START)
+    t = png_crcs()
+    i = bytes(13)
+    set4b(i, 0, w)
+    set4b(i, 4, h)
+    i[8] = 8
+    i[9] = "\0\0\x04\x02\x06"[n]
+    at = png_part(o, 8, "IHDR", i)
+    at = png_part(o, at, "IDAT", d)
+    png_part(o, at, "IEND", "")
+    at = 8
+    while at < len(o) { l = get4b(o, at) set4b(o, at + 8 + l, png_crc(t, o[at + 4 : at + 8 + l])) at += 12 + l }
+    return o
+}
+# Without its check sum. Returns the place behind it.
+fn png_part(o, at, name, d) {
+    set4b(o, at, len(d))
+    paste(o, at + 4, name)
+    paste(o, at + 8, d)
+    return at + 12 + len(d)
+}
+# Each row, l bytes, with the filter that makes its values smallest. n: bytes in a point
+fn png_filtered(p, l, n) {
+    o = bytes(len(p) + len(p) / l)
+    before = bytes(l)
+    t = bytes(l + 1)
+    for y in 0 .. len(p) / l {
+        r = p[y * l : y * l + l]
+        least = l * 256
+        for f in 0 .. 5 {
+            t[0] = f
+            k = png_filter(t, r, before, n)
+            if k < least { least = k paste(o, y * (l + 1), t) }
+        }
+        before = r
+    }
+    return o
+}
+# Filter t[0] of row r goes to t. Returns the sum of its values, from -128 to 127, without their signs.
+fn png_filter(t, r, p, n) {
+    f = t[0]
+    k = 0
+    for i in 0 .. len(r) {
+        a = 0
+        c = 0
+        if i >= n { a = r[i - n] c = p[i - n] }
+        if f == 0 { a = 0 }
+        if f == 2 { a = p[i] }
+        if f == 3 { a = (a + p[i]) / 2 }
+        if f == 4 { a = png_near(a, p[i], c) }
+        a = r[i] - a & 255
+        t[i + 1] = a
+        if a > 127 { a = 256 - a }
+        k += a
+    }
+    return k
+}
+
+# ---- Packing (RFC 1951): repetitions of the last 32768 bytes, and codes made for each block
+
+const PNG_CHAIN = 6     # for each of the last 32768 places the place before it whose 4 bytes have the same hash, and 1 more
+const PNG_HEADS = 7     # for each hash the last place with it and 1 more
+const PNG_TRIES = 128   # how many places are looked at
+const PNG_BLOCK = 16384 # letters and repetitions in a block
+
+fn png_packed(d) {
+    z = list(8)
+    z[PNG_IN] = d
+    z[PNG_OUT] = bytes(len(d) + len(d) / 4 + 1024)
+    set2b(z[PNG_OUT], 0, 0x789c)
+    z[PNG_AT] = 2
+    z[PNG_BITS] = 0
+    z[PNG_LEFT] = 0
+    z[PNG_CHAIN] = bytes(4 * 32768)
+    z[PNG_HEADS] = bytes(4 * 32768)
+    t = bytes(PNG_BLOCK * 4)
+    n = 0
+    i = 0
+    m = png_before(z, 0)
+    while i < len(d) {
+        if n == PNG_BLOCK { png_block(z, t, 0) n = 0 }
+        # A repetition waits if one that begins a byte later is longer.
+        next = png_before(z, i + 1)
+        if m >> 16 == 0 or next >> 16 > m >> 16 {
+            set4(t, n * 4, d[i])
+            i += 1
+        } else {
+            set4(t, n * 4, m)
+            m = m >> 16
+            for j in i + 2 .. i + m { png_enter(z, j) }
+            i += m
+            next = png_before(z, i)
+        }
+        n += 1
+        m = next
+    }
+    png_block(z, t[0 : n * 4], 1)
+    # To a whole byte
+    png_put(z, 0, 7)
+    at = z[PNG_AT]
+    set4b(z[PNG_OUT], at, png_adler(d))
+    return z[PNG_OUT][0 : at + 4]
+}
+# Enters place i and returns the place before it with the same hash, and 1 more, or 0.
+fn png_enter(z, i) {
+    d = z[PNG_IN]
+    if i + 4 > len(d) { return 0 }
+    h = wmul(get4(d, i), 0x9e3779b1) >> 17
+    j = get4(z[PNG_HEADS], h * 4)
+    set4(z[PNG_HEADS], h * 4, i + 1)
+    set4(z[PNG_CHAIN], (i & 32767) * 4, j)
+    return j
+}
+# The longest repetition for place i: length << 16 | how far back, or 0
+fn png_before(z, i) {
+    j = png_enter(z, i)
+    d = z[PNG_IN]
+    best = 3
+    far = 0
+    most = len(d) - i
+    if most > 258 { most = 258 }
+    tries = PNG_TRIES
+    while j > 0 and i - j < 32768 and tries > 0 and best < most {
+        j -= 1
+        if d[j + best] == d[i + best] {
+            l = png_same(d, i, j, most)
+            if l > best { best = l far = i - j }
+        }
+        k = get4(z[PNG_CHAIN], (j & 32767) * 4)
+        # The place was entered again since.
+        if k > j { break }
+        j = k
+        tries -= 1
+    }
+    if far == 0 { return 0 }
+    return best << 16 | far
+}
+fn png_same(d, i, j, most) {
+    k = 0
+    while k + 8 <= most { if get8(d, i + k) != get8(d, j + k) { break } k += 8 }
+    while k < most { if d[i + k] != d[j + k] { break } k += 1 }
+    return k
+}
+# The lowest n bits of v
+fn png_put(z, v, n) {
+    k = z[PNG_LEFT]
+    v = z[PNG_BITS] | v << k
+    k += n
+    set8(z[PNG_OUT], z[PNG_AT], v)
+    z[PNG_AT] = z[PNG_AT] + (k >> 3)
+    z[PNG_BITS] = v >> (k & 56)
+    z[PNG_LEFT] = k & 7
+}
+# A number as code | bits more << 8 | what they say << 16
+fn png_long(l) {
+    k = 0
+    while k < 28 and l - 3 >= PNG_LENGTHS[k * 2 + 2] { k += 1 }
+    return k + 1 | PNG_LENGTHS[k * 2 + 1] << 8 | l - 3 - PNG_LENGTHS[k * 2] << 16
+}
+fn png_way(x) {
+    x -= 1
+    if x < 4 { return x }
+    k = 1
+    while x >> k > 3 { k += 1 }
+    return k * 2 + (x >> k) | k << 8 | (x & (1 << k) - 1) << 16
+}
+# Letters and repetitions t as a block
+fn png_block(z, t, last) {
+    longs = bytes(259 * 4)
+    for i in 3 .. 259 { set4(longs, i * 4, png_long(i)) }
+    f = bytes(286 * 4)
+    g = bytes(30 * 4)
+    set4(f, 256 * 4, 1)
+    i = 0
+    while i < len(t) {
+        v = get4(t, i)
+        if v >> 16 {
+            k = (png_way(v & 0xffff) & 255) * 4
+            set4(g, k, get4(g, k) + 1)
+            v = 256 + (get4(longs, (v >> 16) * 4) & 255)
+        }
+        set4(f, v * 4, get4(f, v * 4) + 1)
+        i += 4
+    }
+    f = png_code(f, 15)
+    g = png_code(g, 15)
+    png_put(z, last | 2 << 1, 3)
+    png_codes(z, f, g)
+    i = 0
+    while i < len(t) {
+        v = get4(t, i)
+        if v >> 16 {
+            k = get4(longs, (v >> 16) * 4)
+            w = get4(f, (256 + (k & 255)) * 4)
+            png_put(z, w & 0xffff | k >> 16 << (w >> 16), (w >> 16) + (k >> 8 & 255))
+            k = png_way(v & 0xffff)
+            w = get4(g, (k & 255) * 4)
+            png_put(z, w & 0xffff | k >> 16 << (w >> 16), (w >> 16) + (k >> 8 & 255))
+        } else {
+            w = get4(f, v * 4)
+            png_put(z, w & 0xffff, w >> 16)
+        }
+        i += 4
+    }
+    w = get4(f, 256 * 4)
+    png_put(z, w & 0xffff, w >> 16)
+}
+# f: how often each letter occurs, 4 bytes each. Returns for each its code | how many bits it has << 16, at most `most`.
+fn png_code(f, most) {
+    l = bytes(len(f) / 4)
+    while png_tree(f, l) > most { for i in 0 .. len(l) { set4(f, i * 4, get4(f, i * 4) + 1 >> 1) } }
+    c = png_first(l)
+    o = bytes(len(f))
+    for i in 0 .. len(l) {
+        k = l[i]
+        if k == 0 { continue }
+        v = get4(c, k * 4)
+        set4(c, k * 4, v + 1)
+        set4(o, i * 4, png_turned(v, k) | k << 16)
+    }
+    return o
+}
+# Huffman's tree: the two rarest become one until one is left. l gets how deep each letter is. Returns the deepest.
+fn png_tree(f, l) {
+    n = len(l)
+    w = bytes(n * 8)
+    paste(w, 0, f)
+    up = bytes(n * 4)
+    m = n
+    loop {
+        a = png_rarest(w, m)
+        if a == m { return 0 }
+        v = get4(w, a * 4)
+        set4(w, a * 4, 0)
+        b = png_rarest(w, m)
+        if b == m { break }
+        set4(w, m * 4, v + get4(w, b * 4))
+        set4(w, b * 4, 0)
+        set2(up, a * 2, m)
+        set2(up, b * 2, m)
+        m += 1
+    }
+    # A letter that is alone still needs a bit.
+    if m == n { l[a] = 1 return 1 }
+    deep = bytes(m)
+    most = 0
+    while m > 0 {
+        m -= 1
+        a = get2(up, m * 2)
+        b = 0
+        if a > 0 { b = deep[a] + 1 }
+        deep[m] = b
+        if m < n { l[m] = b if b > most { most = b } }
+    }
+    return most
+}
+fn png_rarest(w, m) {
+    k = m
+    v = 1 << 40
+    for i in 0 .. m { x = get4(w, i * 4) if x > 0 and x < v { v = x k = i } }
+    return k
+}
+# Tells the reader how many bits each letter and each way has.
+fn png_codes(z, f, g) {
+    a = 286
+    while a > 257 { if get4(f, a * 4 - 4) > 0 { break } a -= 1 }
+    b = 30
+    while b > 1 { if get4(g, b * 4 - 4) > 0 { break } b -= 1 }
+    l = bytes(a + b)
+    for i in 0 .. a { l[i] = get4(f, i * 4) >> 16 }
+    for i in 0 .. b { l[a + i] = get4(g, i * 4) >> 16 }
+    r = png_runs(l)
+    c = bytes(19 * 4)
+    i = 0
+    while i < len(r) { set4(c, r[i] * 4, get4(c, r[i] * 4) + 1) i += 2 }
+    c = png_code(c, 7)
+    n = 19
+    while n > 4 { if get4(c, PNG_ORDER[n - 1] * 4) > 0 { break } n -= 1 }
+    png_put(z, a - 257 | b - 1 << 5 | n - 4 << 10, 14)
+    for i in 0 .. n { png_put(z, get4(c, PNG_ORDER[i] * 4) >> 16, 3) }
+    i = 0
+    while i < len(r) {
+        k = get4(c, r[i] * 4)
+        png_put(z, k & 0xffff | r[i + 1] << (k >> 16), (k >> 16) + png_more(r[i]))
+        i += 2
+    }
+}
+fn png_more(k) {
+    if k < 16 { return 0 }
+    return "\x02\x03\x07"[k - 16]
+}
+# Numbers l as pairs: a number and 0, or 16 for the one before again, 17 and 18 for many zeros, and how many.
+fn png_runs(l) {
+    o = bytes(len(l) * 2)
+    n = 0
+    i = 0
+    while i < len(l) {
+        v = l[i]
+        k = i
+        while k < len(l) { if l[k] != v { break } k += 1 }
+        k -= i
+        o[n] = v
+        if k > 2 and v == 0 {
+            if k > 138 { k = 138 }
+            o[n] = 17 + (k > 10)
+            o[n + 1] = k - 3
+            if k > 10 { o[n + 1] = k - 11 }
+        } else {
+            again = 0
+            if k > 2 and i > 0 { again = l[i - 1] == v }
+            if again { if k > 6 { k = 6 } o[n] = 16 o[n + 1] = k - 3 } else { k = 1 }
+        }
+        i += k
+        n += 2
+    }
+    return o[0 : n]
+}
