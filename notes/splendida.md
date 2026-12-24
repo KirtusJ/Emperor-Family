@@ -10,11 +10,11 @@ A reason in Canary is a sum of facts that shows a goal. Splendida's rule for ine
 
 | Library | Reasons | Different | Confirmed | Damaged copies refused | Places no run gets to | Too large |
 |---|---:|---:|---:|---:|---:|---:|
-| x86-64 | 8,318 | 2,813 | 2,802 | 2,802 | 10 | 1 |
-| x86-64-v3 | 10,048 | 3,573 | 3,545 | 3,545 | 27 | 1 |
-| ARM64 | 7,985 | 3,033 | 3,017 | 3,017 | 16 | 0 |
+| x86-64 | 8,385 | 2,857 | 2,846 | 2,846 | 10 | 1 |
+| x86-64-v3 | 10,074 | 3,600 | 3,572 | 3,572 | 27 | 1 |
+| ARM64 | 8,012 | 3,057 | 3,041 | 3,041 | 16 | 0 |
 
-Counted once where libraries share them, that is 7,462 of 7,516 different reasons.
+This is the library of Canary 0.1.1. Counted once where its three modules share them, that is 7,521 of 7,575 different reasons.
 
 The two programs share no code, and Splendida's rules were written by Codex, not by Claude. It is the first evidence for Canary's core that does not come from its author. It is about the sums, and not about whether they are the right ones to ask for or whether an instruction does what the checker thinks. That was tried too: when [a function that reads outside its memory](https://github.com/KirtusJ/Canary/issues/2) turned out to be accepted, Splendida confirmed all six of its reasons. The sums were right, and the rule for one instruction was wrong. The test is [`tests/splendida.py`](https://github.com/KirtusJ/Canary/blob/claude-2/brand-and-edges/tests/splendida.py) in Canary.
 
