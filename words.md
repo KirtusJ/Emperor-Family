@@ -33,4 +33,4 @@ The four projects grew side by side. Most of their words agree. These do not, an
 | Humboldt | yes | no, but 2 for a mistake in the text of a program | trouble | |
 | Canary | yes | no | trouble | something happened that had been excluded |
 
-A script that asks two of them has to know both by heart. Proposal: **0 yes, 1 no, 2 the question could not be answered.** Whatever else there is to say gets a number from 3 on. Emperor's `check`, Splendida's first command and Canary do this already.
+A script that asks two of them has to know both by heart. Proposal: **0 yes, 1 no, 2 the question could not be answered.** Whatever else there is to say gets a number from 3 on. Emperor's `check` and Canary do this already, and so does Splendida's first command, which calls wrong use 3.

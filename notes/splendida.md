@@ -14,7 +14,9 @@ A reason in Canary is a sum of facts that shows a goal. Splendida's rule for ine
 | x86-64-v3 | 10,048 | 3,573 | 3,545 | 3,545 | 27 | 1 |
 | ARM64 | 7,985 | 3,033 | 3,017 | 3,017 | 16 | 0 |
 
-The two programs share no code, and Splendida's rules were written by Codex, not by Claude. It is the first evidence for Canary's core that does not come from its author. It is about the sums and not about whether they are the right ones to ask for. The test is `tests/splendida.py` in Canary.
+Counted once where libraries share them, that is 7,462 of 7,516 different reasons.
+
+The two programs share no code, and Splendida's rules were written by Codex, not by Claude. It is the first evidence for Canary's core that does not come from its author. It is about the sums, and not about whether they are the right ones to ask for or whether an instruction does what the checker thinks. That was tried too: when [a function that reads outside its memory](https://github.com/KirtusJ/Canary/issues/2) turned out to be accepted, Splendida confirmed all six of its reasons. The sums were right, and the rule for one instruction was wrong. The test is [`tests/splendida.py`](https://github.com/KirtusJ/Canary/blob/claude-2/brand-and-edges/tests/splendida.py) in Canary.
 
 ## 1. Claims whose premises exclude each other
 

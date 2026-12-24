@@ -13,7 +13,7 @@
 | [Humboldt](https://github.com/KirtusJ/Humboldt) | What should happen? | A small language for programs that machines write, and [an operating system](https://github.com/KirtusJ/Humboldt-OS) made with it |
 | [Canary](https://github.com/KirtusJ/Canary) | Can it do harm? | A language without source text: machine code with a contract, checked before it runs |
 
-Each works alone. [One example](https://github.com/KirtusJ/Canary/tree/main/examples/family) asks all four about the same eight bytes.
+Each works alone. [One example](https://github.com/KirtusJ/Canary/tree/claude-2/brand-and-edges/examples/family) asks all four about the same eight bytes. It is part of [a pull request](https://github.com/KirtusJ/Canary/pull/5) to Canary, and so are Canary's emblem and some of what is linked from here.
 
 This is where they meet. It holds what belongs to more than one of them, and nothing that one of them needs in order to work.
 
