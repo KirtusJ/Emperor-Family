@@ -116,7 +116,7 @@ fn bytes_of(c, n) { o = bytes(n) for i in 0 .. n { o[i] = c } return o }
 fn join2(a, b) { o = bytes(len(a) + len(b)) paste(o, 0, a) paste(o, len(a), b) return o }
 fn join3(a, b, c) { return join2(join2(a, b), c) }
 # A rule can come from a file of somebody else. Nothing in it may move the cursor
-fn harmless(t) { o = copied(t) for i in 0 .. len(o) { if o[i] < ' ' and o[i] != '\n' or o[i] == 127 { o[i] = '?' } } return o }
+fn harmless(t) { o = copied(t) for i in 0 .. len(o) { if o[i] == '\r' { o[i] = ' ' } if o[i] < ' ' and o[i] != '\n' or o[i] == 127 { o[i] = '?' } } return o }
 # What was said, and by whom, for the end. r: 0 yes, 1 no, 2 not answered
 fn noted(o, who, r) {
     k = SAID_NO

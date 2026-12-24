@@ -323,6 +323,7 @@ fn lengths(kind: u8) {
         if size == 6 { let c = framed(way, &b); for k in 0..c.len() { put(way, &c[..k]) } }
     } }
 }
+const TWO: &[u8] = b"FT01\x01\xff\x01\0\xff\0\0";
 // Every rule of the profile behind every combination of what can be known of the three registers, and then each register is
 // counted, so that the answer shows what is known now. Also a second count, and none. kind: A or S
 fn typing(kind: u8) {
@@ -347,6 +348,11 @@ fn typing(kind: u8) {
         let c = framed(1, &[&[0x45, 0x31, 0xc0, 0x44, 0x01, 0xc0][..], &copy(3, 0), &r[..k.min(r.len())]].concat());
         if kind == b'A' { record(kind, 1, &[&c]) } else { record(kind, 1, &[&c, b"FT01\0\xff\0\0"]) }
     } }
+    // every ending of the one instruction that counts, where all three registers hold a bit
+    for m in 0..=255u8 {
+        let c = framed(1, &[bit(0), bit(2), copy(3, 0), bit(3), vec![0x44, 0x01, m], copy(0, 0)].concat());
+        if kind == b'A' { record(kind, 1, &[&c]) } else { record(kind, 1, &[&c, TWO]) }
+    }
     for known in 0..12 {
         let mut before = vec![];
         if known / 4 > 0 { before.extend(copy(3, 0)) }
@@ -359,7 +365,7 @@ fn typing(kind: u8) {
             if more == 2 { b.extend(copy(2, 0)); b.extend(bit(2)); b.extend(count(2)) }
             while b.len() < 6 { b.extend(copy(0, 0)) }
             let c = framed(1 + known as u8 % 2, &b);
-            if kind == b'A' { record(kind, 1 + known as u8 % 2, &[&c]) } else { record(kind, 1 + known as u8 % 2, &[&c, b"FT01\0\xff\0\0"]) }
+            if kind == b'A' { record(kind, 1 + known as u8 % 2, &[&c]) } else { record(kind, 1 + known as u8 % 2, &[&c, if known % 3 == 0 { TWO } else { b"FT01\0\xff\0\0" }]) }
         } } }
     }
 }
