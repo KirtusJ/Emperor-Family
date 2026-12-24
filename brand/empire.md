@@ -17,7 +17,7 @@ A realm in Antarctica with one Emperor and three subjects. This page is for peop
 | **Alex** | Humboldt penguin, *Spheniscus humboldti* | [Humboldt](https://github.com/KirtusJ/Humboldt) | What should happen? |
 | **Fridtjof** | canary, *Serinus canaria* | [Canary](https://github.com/KirtusJ/Canary) | Can it do harm? |
 
-**The Emperor** is the only one who lives there. His full name is Emperor Lang: Lang is his surname. He looks at the bytes and says yes or no. His kind breeds in the [Antarctic winter](https://doi.org/10.1371/journal.pone.0020260) and gets through it standing close together. Every 30 to 60 seconds they all take a small step, which passes through the crowd like a wave, and over the hours it changes who stands where. That is as much ruling as he does.
+**The Emperor** is Emperor Lang. He looks at the bytes and says yes or no. His kind breeds in the [Antarctic winter](https://doi.org/10.1371/journal.pone.0020260) and gets through it standing close together. Every 30 to 60 seconds they all take a small step, which passes through the crowd like a wave, and over the hours it changes who stands where. 
 
 **Scarlett** comes from the dry middle of Australia, [often far from any water](https://threatenedspecies.bionet.nsw.gov.au/profile.aspx?id=10556), and is thought to drink dew and what stands in plants. She depends on nobody's word either: she brings evidence. If something is not so, she shows the smallest example. Her species was named *splendida* by John Gould in 1841.
 
@@ -35,11 +35,11 @@ Strictly, three of them may not be there. [No living birds](https://www.ncaor.go
 
 So in pictures and stories:
 
-- No crowns, thrones, uniforms, flags or borders. Nobody is conquered, and nobody kneels.
-- The Emperor is a head taller because emperor penguins are. He gives no orders.
+- The emblems and the pictures on this page stay as they are: birds, without crowns or clothes.
+- Nobody is conquered, and nobody kneels. The Emperor is a head taller because emperor penguins are.
 - "Subjects" is a word of the story. It is never said of the projects, of people who use them, or of other software.
 - Nobody rescues, punishes or outsmarts another project.
-- They are birds: they wear nothing and do not use computers. Fridtjof's scarf, skis and lamp stay in [his own picture](https://github.com/KirtusJ/Canary/blob/main/design/fridtjof.svg).
+- Fridtjof's scarf, skis and lamp stay in [his own picture](https://github.com/KirtusJ/Canary/blob/main/design/fridtjof.svg).
 
 ## Names
 
