@@ -10,11 +10,12 @@ fn main(d) {
         way = d[at + 1]
         at += 2
         fields = 2
-        if what == 'E' or what == 'F' or what == 'A' { fields = 1 }
+        if what == 'E' or what == 'F' or what == 'A' or what == 'R' { fields = 1 }
         if what == 'C' { fields = 3 }
         f = list(3)
         for i in 0 .. fields { k = get4(d, at) f[i] = d[at + 4 : at + 4 + k] at += 4 + k }
         if what == 'T' { threshold_answer(way, get4(f[0], 0), f[1]) }
+        if what == 'R' { sized(sp01_reply(f[0])) }
         if what == 'A' { o = bytes(4) w = fold_read(f[0], way, bytes(RULES_SIZE)) o[0] = w & 255 o[1] = w >> 8 & 255 o[2] = w >> 16 sized(o) }
         if what == 'E' { body_answer(way, f[0]) }
         if what == 'S' { sized(fold_proved(way, f[0], f[1])) }
@@ -33,7 +34,7 @@ fn threshold_answer(way, limit, code) {
     o = bytes(80)
     n = 0
     r = threshold_read(code)
-    if r >= 0 { o[0] = convention_in(r) set8(o, 1, cutoff_in(r)) n = 9 } else { n = 1 }
+    if r >= 0 { o[0] = convention_in(r) set8(o, 1, cutoff_in(r)) n = 9 } else { o[1] = -1 - r n = 2 }
     # the older receiver of Emperor knows System V alone
     if r >= 0 { if convention_in(r) == SYSTEMV { o[n] = 1 set8(o, n + 1, cutoff_in(r)) n += 8 } }
     n += 1

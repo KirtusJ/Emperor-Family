@@ -33,10 +33,21 @@ fn abi_e(w: u8) -> ef::Abi { if w == 1 { ef::Abi::SystemV } else { ef::Abi::Wind
 fn abi_s(w: u8) -> sf::Abi { if w == 1 { sf::Abi::SystemV } else { sf::Abi::Windows } }
 
 // ---- what the originals say, written as the library writes it
+// How far a function agrees with any that the profile knows: the originals do not say it, so this goes by the shapes
+fn place(code: &[u8]) -> u8 {
+    let mut best = 0;
+    for way in 1..=2 { for kind in 0..3 { for wide in [false, true] {
+        let s = spelled(way, kind, wide, 0);
+        let at = if kind < 2 { 4 } else { 2 };
+        let free = at..at + if wide { 4 } else { 1 };
+        best = best.max((0..s.len().min(code.len())).take_while(|i| free.contains(i) || s[*i] == code[*i]).count());
+    } } }
+    best as u8
+}
 fn threshold(way: u8, limit: u32, code: &[u8], o: &mut Vec<u8>) {
     // Emperor, both conventions: which function
     match recognize::decoded(code) {
-        None => o.push(0),
+        None => o.extend([0, place(code)]),
         Some((a, c)) => { o.push(if a == recognize::Abi::SystemV { 1 } else { 2 }); o.extend(c.to_le_bytes()) }
     }
     // Emperor, the older receiver, System V only
@@ -148,11 +159,20 @@ fn answers() {
     while at < d.len() {
         let (kind, way) = (d[at], d[at + 1]);
         at += 2;
+        let at0 = at;
         let mut next = || { let n = u32::from_le_bytes(d[at..at + 4].try_into().unwrap()) as usize; at += 4 + n; &d[at - n..at] };
         o.clear();
         let what;
         match kind {
             b'T' => { let l = u32::from_le_bytes(next().try_into().unwrap()); let c = next(); threshold(way, l, c, &mut o); let k = o.iter().position(|_| true).map(|_| splendida::threshold::prove(abi_t(way), l, c).map(|_| ()).map_err(|e| format!("{e:?}").split([' ', '{']).next().unwrap().to_string())).unwrap(); what = format!("{k:?}") }
+            b'R' => {
+                match splendida::sp01::review(next()) {
+                    Ok(_) => { o.push(0); o.extend(&d[at - u32::from_le_bytes(d[at0..at0 + 4].try_into().unwrap()) as usize..at]) }
+                    Err(splendida::sp01::Failure::Outside) => o.push(2),
+                    Err(splendida::sp01::Failure::Mismatch { x, actual, expected }) => { o.push(1); o.extend(x.to_le_bytes()); o.extend([actual as u8, expected as u8]) }
+                }
+                what = ["yes", "no", "outside"][o[0] as usize].into()
+            }
             b'E' => { body(way, next(), &mut o); what = if o[0] == 0 { "accepted".into() } else { format!("refused, reason {}", o[0]) } }
             b'A' => { match ef::check(abi_e(way), next()) { Ok(_) => o.extend([0; 4]), Err(e) => { let (r, l) = reason(e.reason); o.extend([r, l, e.offset as u8, 0]) } } what = if o[0] == 0 { "accepted".into() } else { format!("refused, reason {}", o[0]) } }
             b'S' => { let c = next(); let t = next(); match sf::prove(abi_s(way), c, t) { Ok(p) => o.extend(p.as_bytes()), Err(e) => o.extend(fold_error(e)) } what = if o[0] == b'S' { "certificate".into() } else { format!("answer {}", o[0]) } }
@@ -213,6 +233,13 @@ fn threshold_cases(r: &mut Rng, n: usize) {
         if r.chance(50) { code = (0..r.below(16)).map(|_| r.byte()).collect() }
         let l = match r.below(4) { 0 => c, 1 => c.wrapping_sub(1), 2 => c.wrapping_add(1), _ => r.next() as u32 };
         t(if r.chance(10) { 3 - way } else { way }, l, &code);
+        // the same as a request, with its head perhaps not in order
+        if r.chance(3) {
+            let mut q = [b"SP01", &l.to_le_bytes()[..], &code].concat();
+            if r.chance(3) { let i = r.below(8); q[i] = r.odd_byte() }
+            if r.chance(5) { q.truncate(r.below(14).min(q.len())) }
+            record(b'R', 1, &[&q]);
+        }
     }
 }
 fn framed(way: u8, body: &[u8]) -> Vec<u8> {
@@ -313,6 +340,11 @@ fn typing(kind: u8) {
             for z in LANES { rules.push([vec![0x41, 0x80, 0xf8 + x, k], set(z, 0x97)].concat()) }
         }
     }
+    // each rule cut short by the end of the body
+    for r in &rules { for k in 1..=r.len() {
+        let c = framed(1, &[&[0x45, 0x31, 0xc0, 0x44, 0x01, 0xc0][..], &copy(3, 0), &r[..k.min(r.len())]].concat());
+        if kind == b'A' { record(kind, 1, &[&c]) } else { record(kind, 1, &[&c, b"FT01\0\xff\0\0"]) }
+    } }
     for known in 0..12 {
         let mut before = vec![];
         if known / 4 > 0 { before.extend(copy(3, 0)) }
@@ -332,7 +364,7 @@ fn typing(kind: u8) {
 // Every encoding of three and four bytes that could be a rule, alone in front of a body that is fine
 fn encodings(kind: u8) {
     let end = [0x45, 0x31, 0xc0, 0x44, 0x01, 0xc0];
-    let mut one = |b: &[u8]| { let c = framed(1, &[b, &end[..]].concat()); if kind == b'A' { record(kind, 1, &[&c]) } else { record(kind, 1, &[&c, b"FT01\0\xff\0\0"]) } };
+    let one = |b: &[u8]| { let c = framed(1, &[b, &end[..]].concat()); if kind == b'A' { record(kind, 1, &[&c]) } else { record(kind, 1, &[&c, b"FT01\0\xff\0\0"]) } };
     for p in [0x40, 0x41, 0x44, 0x45, 0x46, 0x49, 0x66] { for op in 0..=255 { for m in [0xc0, 0xc2, 0xd0, 0xda, 0xe0, 0xe2, 0xf0, 0xf2, 0xf8, 0xc1, 0xc8, 0xca, 0x82, 0x40, 0x00, 0xd1, 0xd8] { one(&[p, op, m]); one(&[p, op, m, 1]); } } }
     for m in 0..=255 { for (p, op) in [(0x45, 0x89), (0x45, 0x21), (0x45, 0x09), (0x45, 0x31), (0x45, 0x39), (0x41, 0x80), (0x41, 0xf6), (0x44, 0x01)] { one(&[p, op, m]); one(&[p, op, m, 1]); one(&[p, op, m, 0x41, 0x0f, 0x94, 0xc0]); one(&[p, op, m, 1, 0x41, 0x0f, 0x94, 0xc0]); } }
     for i in 0..4 { for v in 0..=255 { let mut s = [0x41, 0x0f, 0x94, 0xc2]; s[i] = v; one(&[&[0x41, 0x80, 0xf8, 7][..], &s].concat()); one(&[&[0x45, 0x39, 0xd0][..], &s].concat()); one(&s) } }

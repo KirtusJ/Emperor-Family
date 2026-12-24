@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""Would the judges notice a mistake? Changes one sign or number in emperor.txt or splendida.txt, and asks them again.
-   python3 -I judges/faults.py emperor|splendida [EVERY]     EVERY: only each so-manyth change
+"""Would the judges notice a mistake? Changes one sign or number in emperor.txt, splendida.txt or rules.txt, and asks again.
+   python3 -I judges/faults.py emperor|splendida|rules [EVERY]     EVERY: only each so-manyth change
 A change that nobody notices is printed. It is either no mistake (the program still answers the same), or a gap."""
 import re, subprocess, sys, os
 which, every = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1
@@ -9,13 +9,13 @@ H, J = '/home/claude/now/Humboldt/humboldt', root + 'work/target/release/judge'
 w = root + f'work/faults-{which}'
 os.makedirs(w, exist_ok=True); os.chdir(w)
 EX = '/home/claude/now/Emperor/languages/x86-64/fold/examples/'
-sets = {'emperor': [('threshold', 7, 2000, []), ('typing', 7, 0, []), ('refusals', 7, 3000, [EX + 'pair-sysv.bin', EX + 'pair-windows.bin']), ('bodies', 7, 150, [])],
-        'splendida': [('threshold', 7, 2000, []), ('typing-proofs', 7, 0, []), ('tables', 7, 3000, []), ('proofs', 7, 2500, []), ('certificates', 7, 2500, []), ('inputs', 7, 1500, [])]}[which]
+sets = {'emperor': [('typing', 7, 0, []), ('threshold', 7, 2000, []), ('refusals', 7, 3000, [EX + 'pair-sysv.bin', EX + 'pair-windows.bin']), ('bodies', 7, 150, [])],
+        'splendida': [('proofs', 7, 1500, []), ('threshold', 7, 2000, []), ('tables', 7, 3000, []), ('certificates', 7, 2500, []), ('inputs', 7, 2000, []), ('typing-proofs', 7, 0, [])], 'rules': []}[which]
 for k, seed, n, more in sets:
     c = subprocess.run([J, 'cases', k, str(seed), str(n), *more], capture_output=True, check=True).stdout
     open(k, 'wb').write(c)
     open(k + '.rust', 'wb').write(subprocess.run([J, 'answers'], input=c, capture_output=True, check=True).stdout)
-for f in ('emperor', 'splendida'): open(f + '.txt', 'w').write(open(root + f'tools/{f}.txt').read())
+for f in ('emperor', 'splendida', 'rules'): open(f + '.txt', 'w').write(open(root + f'tools/{f}.txt').read())
 open('batch.txt', 'w').write(open(root + 'judges/batch.txt').read())
 text = open(f'{which}.txt').read()
 
@@ -42,11 +42,26 @@ for line in text.split('\n'):
         for m in re.finditer(r'\bnot (?=\w)', body):
             if not inside(m.start()): changes.append((at + m.start(), 4, ''))
     at += len(line) + 1
+def rules_seen():
+    """rules.txt is judged inside the command: build it anew, and let judges/rules.py ask it. True if that notices"""
+    os.makedirs('tools', exist_ok=True)
+    for f in os.listdir(root + 'tools'): open('tools/' + f, 'w').write(open(root + 'tools/' + f).read() if f != 'rules.txt' else open('rules.txt').read())
+    h = '/home/claude/now/Humboldt/'
+    for c in ([H, 'run', root + 'tools/build.txt', '=agents/join/work/faults-rules', '=now/Canary-plan', '--read', '/home/claude', '--allow', 'programs', '--allow', 'log', '--output', 'archive'],
+              [H, 'run', h + 'src/build.hb', 'archive', '--read', h + 'src', '--allow', 'programs', '--output', 'family', '--executable']):
+        if subprocess.run(c, capture_output=True).returncode: return None
+    try: return subprocess.run([sys.executable, '-I', root + 'judges/rules.py', './family', '7', '700'], capture_output=True, timeout=120).returncode != 0
+    except subprocess.TimeoutExpired: return True
 noticed = refused = 0
+if which == 'rules' and rules_seen() is not False: sys.exit('the rules do not even pass without a fault')
 open_ = []
 for i, (p, n, r) in enumerate(changes[::every]):
     open(f'{which}.txt', 'w').write(text[:p] + r + text[p + n:])
-    if subprocess.run([H, 'make', 'batch.txt'], capture_output=True).returncode: refused += 1; continue
+    if which == 'rules':
+        r = rules_seen()
+        if r is None: refused += 1; continue
+        if r: noticed += 1; continue
+    elif subprocess.run([H, 'make', 'batch.txt'], capture_output=True).returncode: refused += 1; continue
     for k, *_ in sets:
         q = subprocess.run([H, 'run', 'batch.hb', k, '--steps', '20000000000', '--memory', '1000000000', '--output', 'ours'], capture_output=True)
         if q.returncode or open('ours', 'rb').read() != open(k + '.rust', 'rb').read(): noticed += 1; break
