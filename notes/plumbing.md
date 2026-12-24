@@ -1,4 +1,4 @@
-# What it takes to use the four together
+# What it takes to use Emperor, Splendida, Humboldt and Canary together
 
 On 24 December 2026 somebody built a small kernel, Tern, that boots from a floppy image and uses one function of eleven bytes from the family: is this duration at most 7,812,500 nanoseconds? Humboldt wrote the bytes, Emperor and Splendida judged them, Canary checked them and wrote the object file. It worked. Their verdict on the way there:
 

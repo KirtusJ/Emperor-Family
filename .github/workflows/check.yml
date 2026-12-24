@@ -33,6 +33,11 @@ jobs:
         with:
           repository: KirtusJ/Canary
           path: Canary
+      # Her artwork is on its way to main (https://github.com/KirtusJ/Empress/pull/1). Until it is there, it comes from its branch
+      - working-directory: .
+        run: |
+          git clone -q --depth 1 https://github.com/KirtusJ/Empress Empress
+          [ -f Empress/design/mascot.png ] || { rm -rf Empress; git clone -q --depth 1 -b claude-2/family https://github.com/KirtusJ/Empress Empress; }
       # Only for the font
       - uses: actions/checkout@v5
         with:
@@ -41,8 +46,8 @@ jobs:
           sparse-checkout: docs/LibreBodoni-Regular.ttf
           sparse-checkout-cone-mode: false
       - run: chmod +x ../Humboldt/humboldt && ../Humboldt/humboldt version
-      - name: The four look like a family
-        run: ../Humboldt/humboldt run brand/check.hb =Emperor =Splendida =Humboldt =Canary --read ..
+      - name: The five look like a family
+        run: ../Humboldt/humboldt run brand/check.hb =Emperor,Empress,Splendida,Humboldt,Canary --read ..
       # This also fails if a later Humboldt makes other bytes from the same text. Then make them again.
       - name: The programs come from their texts
         run: |
@@ -52,7 +57,7 @@ jobs:
             cmp ../made/$p.hb brand/$p.hb
             cmp ../made/$p.hn brand/$p.hn
           done
-      # This also fails if one of the four has a new emblem. Then draw them again.
+      # This also fails if one of the five has a new emblem. Then draw them again.
       - name: The pictures come from the program
         run: |
           mkdir ../drawn

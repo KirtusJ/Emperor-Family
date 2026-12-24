@@ -1,9 +1,9 @@
-# 8808aedbaacc07b46f1d7d35babbb9600188c4d4b95f36faa3b23a7f179ed0a7
+# 6139cdb7c03fda61de4d7a96ed942840dedbcddcc70f89e9b9cfda89b2e26bb0
 # Does a project still look like one of the family? Measures what brand/README.md says and names what differs.
-# humboldt run brand/check.hb =Emperor =Splendida =Humboldt =Canary --read ..
-# Each name is a folder inside the one behind --read, and there are at most four. The exit status is 0 if nothing differs.
+# humboldt run brand/check.hb =Emperor,Splendida,Humboldt,Canary,Empress --read ..
+# Each name is a folder inside the one behind --read. The exit status is 0 if nothing differs.
 use png
-data USAGE = "usage: humboldt run brand/check.hb =NAME... --read FOLDER     NAME: a clone of Emperor, Splendida, Humboldt, Canary or a new member, in FOLDER\n"
+data USAGE = "usage: humboldt run brand/check.hb =NAME,NAME... --read FOLDER     NAME: a clone of a member of the family, or of a new one, in FOLDER\n"
 # The ground in the four corners, row by row, and the colour of the letters
 data LIGHT = f2 f5 f4  fd fb f5  f4 f6 f4  ff fc f5  10 24 37
 data DARK = 14 2f 45  0a 1a 2a  12 2c 41  08 17 26  f8 f6 ef
@@ -13,11 +13,22 @@ const LETTERS = 410
 
 fn main(a, b, c, d) {
     if kind(a) == 0 { put(USAGE) return 1 }
-    return member(a) + member(b) + member(c) + member(d) > 0
+    return members(a) + members(b) + members(c) + members(d) > 0
+}
+# Names with commas between them
+fn members(names) {
+    if kind(names) == 0 { return 0 }
+    n = 0
+    at = 0
+    loop {
+        e = find(names, ',', at)
+        n += member(names[at : e])
+        if e == len(names) { return n }
+        at = e + 1
+    }
 }
 # Writes what differs. Returns how much.
 fn member(folder) {
-    if kind(folder) == 0 { return 0 }
     n = len(folder)
     while n > 0 { if folder[n - 1] != '/' { break } n -= 1 }
     folder = folder[0 : n]

@@ -173,7 +173,7 @@ fn narrowed(p, k) {
     return o
 }
 # For each new point the first old one, how many there are, and how much each counts, 8 bytes each. All together are 1 << 22.
-const SHARES = 128
+const SHARES = 512        # enough for emblems from 50 points on
 fn shares(side) {
     o = bytes(side * SHARES)
     for x in 0 .. side {
