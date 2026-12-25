@@ -20,6 +20,8 @@ All have the MIT license.
 |---|---|
 | [Emperor-Family](https://github.com/KirtusJ/Emperor-Family) | this one. Until 24 December 2026 it was called Scarlett-Family |
 | [Humboldt-OS](https://github.com/KirtusJ/Humboldt-OS) | an operating system made with Humboldt. It belongs to Humboldt and has no emblem of its own in the family |
+| [Tailorbird-OS](https://github.com/KirtusJ/Tailorbird-OS) | an operating system in which a model works and a person decides. Its kernel is in Canary, its programs in Humboldt. Its bird is Taylor. 0.9, for trying out (25 December 2026) |
+| [Macaw](https://github.com/KirtusJ/Macaw) | an editor for pictures in which everything is a line of text, in Canary and Humboldt. Its bird is Rodrick. An alpha (25 December 2026) |
 | [acr-protocol](https://github.com/KirtusJ/acr-protocol) | the way the reviews are made. Older than the family and used by others as well |
 
 ## Kept, and no longer worked on
