@@ -5,7 +5,7 @@ A realm in Antarctica with an Emperor, an Empress and three subjects. This page 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="night.png">
   <source media="(prefers-color-scheme: light)" srcset="day.png">
-  <img alt="Scarlett, Charlotte, the Emperor, Alex and Fridtjof on the ice" src="day.png" width="720">
+  <img alt="Scarlett, Charlotte and the Emperor in their crowns, Alex and Fridtjof on the ice" src="day.png" width="720">
 </picture>
 
 ## Who is who
@@ -38,7 +38,7 @@ Strictly, three of them may not be there. [No living birds](https://www.ncaor.go
 
 So in pictures and stories:
 
-- The emblems and the pictures on this page show birds, without crowns or clothes.
+- The Emperor wears his purple and gold crown and Charlotte her pink and silver one, in both emblems and family pictures.
 - Nobody is conquered, and nobody kneels. The Emperor is the tallest because emperor penguins are. Charlotte is smaller than he is, and is nobody's ornament: she has a project and a question of her own.
 - "Subjects" is a word of the story. It is never said of the projects, of people who use them, or of other software.
 - Nobody rescues, punishes or outsmarts another project.
