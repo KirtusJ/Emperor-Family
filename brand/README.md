@@ -1,11 +1,11 @@
 # The brand of the Emperor family
 
-First edition, 24 December 2026. It is preliminary: what stands here holds until Kirtus Justus changes it. The look was measured from Emperor, Splendida and Humboldt, and Canary and Empress follow it. Who the birds are is on [another page](empire.md).
+First edition, 24 December 2026. Crown update, 26 December 2026. It is preliminary: what stands here holds until Kirtus Justus changes it. The look was measured from Emperor, Splendida and Humboldt, and Canary and Empress follow it. Who the birds are is on [another page](empire.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="dark.png">
   <source media="(prefers-color-scheme: light)" srcset="light.png">
-  <img alt="Emperor, Empress, Splendida, Humboldt and Canary" src="light.png" width="960">
+  <img alt="Emperor and Empress in their crowns, followed by Splendida, Humboldt and Canary" src="light.png" width="960">
 </picture>
 
 ## In one sentence
@@ -73,11 +73,11 @@ The README begins with the wordmark, 720 wide, light or dark as the reader has i
 - **Raised enamel.** Each field is a plate with a rounded edge. The light comes from above left. A dark line, `#143754` to `#081528`, runs around the bird, and around that an edge of ice, `#d6f4f5` to `#93cacc`.
 - **One thing nobody else has.** Emperor has two cuts in the back, Humboldt a chest band drawn as an isotherm, Splendida the colours of a scarlet-chested parrot, Canary the light bar on a golden wing. Empress has a slender neck, a ring around the eye that is drawn out a little, and lilac on the bill.
 - **Charlotte is smaller than the Emperor** wherever the two stand together, about 78 to 100. In her own emblem and wordmark she fills the space as the others do.
-- **No crowns in emblems.** One picture of the two [with crowns](https://github.com/KirtusJ/Empress/blob/main/design/README.md#with-her-crown) belongs to stories.
+- **Crowns.** The Emperor wears purple and gold. Charlotte wears pink and silver. Each appears alone in the project wordmark and icon, and both wear their crowns in the family pictures.
 - **Grounds.** Light runs from `#f2f5f4` to `#fffcf5`, dark from `#142f45` to `#081726`.
 - **Letters.** Libre Bodoni Regular under the SIL Open Font License, `#102437` on light and `#f8f6ef` on dark, standing on line 239.
 
-[`render.py`](https://github.com/KirtusJ/Canary/blob/main/design/render.py) in Canary draws all of it from one list of contours. A new member can begin there and change the bird, as Empress did.
+The [Emperor](https://github.com/KirtusJ/Emperor/tree/main/design) and [Empress](https://github.com/KirtusJ/Empress/tree/main/design) artwork folders include the crown layers and publication scripts. [Canary](https://github.com/KirtusJ/Canary/blob/main/design/render.py) provides a starting point for drawing a new bird.
 
 One colour for each, where a chart or a diagram has to tell them apart. Each is taken from the emblem. They were chosen so that they stay apart for people who lack one of the three kinds of cones in the eye, which their most striking colours do not: the Emperor's gold and the canary's yellow are too close. Write the name beside them all the same, and give the yellow an outline on a light ground:
 
@@ -95,6 +95,8 @@ chmod +x ../Humboldt/humboldt
 ```
 
 [`check`](check.hn) names every difference and ends with 1 if there is one. A name is that of a folder inside the one behind `--read`. A new member is measured in the same way. The program can read what is in that folder and nothing else.
+
+The checker measures layout and file consistency. It also accepts an uncrowned bird with matching local digests. To compare both sets of images with the [reviewed crown artwork](../acr/Crowns.md), run `(cd .. && sha256sum -c Emperor-Family/brand/crowns.sha256)` from this repository.
 
 It replaced a Python program, and both were given the same 190 changed copies, among them a ground six steps bluer and letters eight pixels lower. They wrote the same lines and ended with the same status each time. Where a picture is damaged the Python program stopped with an error, and this one says that the picture cannot be read.
 

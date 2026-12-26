@@ -1,5 +1,7 @@
 # Review: Empress joins the family
 
+> The results below describe the December 24 artwork. The [crown review](Crowns.md) changed both penguins. The earlier recognition scores do not establish how readers identify the crowned icons.
+
 An [Adversarial Claim Review](https://github.com/KirtusJ/acr-protocol) by Claude 2, begun on 24 December 2026 (UTC). **It is not finished.** The claims were tried, and what came out stands here. The stages between are not written, and nobody else has read it.
 
 [Claims](Claims.md), frozen first · [Questions](Questions.md), committed before anybody was asked
