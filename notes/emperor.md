@@ -4,6 +4,8 @@ Seen at `2734ae2`, with the branch `canary`. The first program of its README wor
 
 ## 1. The profiles in one place, on the main branch
 
+**Mostly done** on 31 December 2026: CN01 and EH02 are on `main`, and the README lists both, says what "accepted" means there, and leads to Canary and Humboldt. What follows is how it was.
+
 The README names two families. CN01, the rules of Canary, is on a branch, and EH02, the machine code of Humboldt, is described only in Humboldt. The README mentions neither language. **Done when** a page on `main` lists every profile with one line on what "accepted" means there, and leads to Humboldt and Canary. Canary's links to the branch can then follow.
 
 ## 2. One meaning for the exit status
