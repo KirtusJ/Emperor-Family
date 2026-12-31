@@ -1,6 +1,6 @@
 # Catalogue
 
-Every repository that belongs to the family, looked at on 24 December 2026 (UTC). What changes quickly stands in the repositories themselves.
+Every repository that belongs to the family, looked at on 24 December 2026 (UTC), and Emperor, Humboldt and Canary again on 31 December. What changes quickly stands in the repositories themselves.
 
 ## The five
 
@@ -9,10 +9,18 @@ Every repository that belongs to the family, looked at on 24 December 2026 (UTC)
 | [Emperor](https://github.com/KirtusJ/Emperor) | alpha 1 | no build, some checkers in Rust, C and Python | [design](https://github.com/KirtusJ/Emperor/blob/main/design/README.md) | [review](https://github.com/KirtusJ/Emperor/tree/main/review) | [acknowledgements](https://github.com/KirtusJ/Emperor/blob/main/ACKNOWLEDGEMENTS.md) |
 | [Empress](https://github.com/KirtusJ/Empress) | being built | Python, with a runtime to come | [design](https://github.com/KirtusJ/Empress/blob/main/design/README.md) | [acr](https://github.com/KirtusJ/Empress/tree/main/acr) | in the README |
 | [Splendida](https://github.com/KirtusJ/Splendida) | 0.1.0 | Cargo, Lean for some of the proofs | [design](https://github.com/KirtusJ/Splendida/blob/main/design/README.md) | [review](https://github.com/KirtusJ/Splendida/tree/main/review) | [acknowledgements](https://github.com/KirtusJ/Splendida/blob/main/ACKNOWLEDGEMENTS.md) |
-| [Humboldt](https://github.com/KirtusJ/Humboldt) | 0.5 | builds itself | [design](https://github.com/KirtusJ/Humboldt/blob/main/design/README.md) | [acr](https://github.com/KirtusJ/Humboldt/tree/main/acr) | [acknowledgements](https://github.com/KirtusJ/Humboldt/blob/main/ACKNOWLEDGEMENTS.md) |
-| [Canary](https://github.com/KirtusJ/Canary) | 0.1.2 | Cargo. 0.2 is being built with Humboldt on the branch `foundation` | [design](https://github.com/KirtusJ/Canary/blob/main/design/README.md) | [acr](https://github.com/KirtusJ/Canary/tree/main/acr) | [acknowledgements](https://github.com/KirtusJ/Canary/blob/main/ACKNOWLEDGEMENTS.md) |
+| [Humboldt](https://github.com/KirtusJ/Humboldt) | 0.6.1 | builds itself | [design](https://github.com/KirtusJ/Humboldt/blob/main/design/README.md) | [acr](https://github.com/KirtusJ/Humboldt/tree/main/acr) | [acknowledgements](https://github.com/KirtusJ/Humboldt/blob/main/ACKNOWLEDGEMENTS.md) |
+| [Canary](https://github.com/KirtusJ/Canary) | 0.2.0-alpha and 0.1.2, both on `main` | 0.2.0-alpha with Humboldt, 0.1.2 with Cargo | [design](https://github.com/KirtusJ/Canary/blob/main/design/README.md) | [acr](https://github.com/KirtusJ/Canary/tree/main/acr) | [acknowledgements](https://github.com/KirtusJ/Canary/blob/main/ACKNOWLEDGEMENTS.md) |
 
 All have the MIT license.
+
+**Begin with `main`.** Since 31 December 2026 the `main` of Emperor, Humboldt and Canary holds what had been spread over their branches:
+
+| | On `main` now | It came from |
+|---|---|---|
+| Emperor | the profiles [CN01](https://github.com/KirtusJ/Emperor/tree/main/languages/contracts) for functions with a contract and [EH02](https://github.com/KirtusJ/Emperor/tree/main/languages/x86-64/cells) for programs in cells | `canary`, `humboldt-os`, `claude-2/family` |
+| Humboldt | 0.6.1, with messages that lead to the repair | `v0.5.1`, `claude-2/alex` |
+| Canary | 0.2.0-alpha, beside 0.1.2 | `foundation`, `compiled`, `library`, `claude-2/attacks-and-gate`, `claude-2/windows` |
 
 ## Beside them
 
@@ -38,15 +46,15 @@ None of the three says so on its own front page. A visitor who finds one takes i
 
 ## Branches
 
-A branch whose work is on `main` can go without losing anything. Counted against `main` on that day:
+A branch whose work is on `main` can go without losing anything. Counted against `main` on 31 December 2026:
 
 | | Branches beside `main` | All on `main` already | Something of their own |
 |---|---:|---:|---|
-| Emperor | 38 | 32 | `canary`, `claude/canary-bsf-zero-source`, `experiment/inventory-alpha`, `experiments/checked-live-swap`, `humboldt-os`, `research/ordinary-frames` |
-| Splendida | 23 | 21 | `experiments/retained-fold`, `research/ordinary-frames` |
-| Humboldt | 6 | 1 | `claude-2/alex`, `claude-2/serve-after-a-failure`, `functions`, `next`, `try-0.3` |
-| Canary | 9 | 4 | `foundation`, `compiled`, `library`, `claude-2/attacks-and-gate`, `claude-2/windows` |
-| Empress | 1 | 0 | `claude-2/family` |
+| Emperor | 41 | 38 | `experiment/inventory-alpha`, `experiments/checked-live-swap`, `research/ordinary-frames`, all three experiments |
+| Splendida | 24 | 21 | `claude-2/family`, `experiments/retained-fold`, `research/ordinary-frames` |
+| Humboldt | 8 | 5 | `claude-2/serve-after-a-failure`, `next`, `try-0.3`. `main` has the same work in other commits |
+| Canary | 13 | 11 | `claude/discover-answer`, a repair that is [proposed](https://github.com/KirtusJ/Canary/pull/18). `claude/rows-machine-code-bodies`, whose work `main` has in another commit |
+| Empress | 3 | 2 | `claude-2/family` |
 
 None was deleted. Some have a colleague at work on them, and a review may name one.
 
@@ -58,4 +66,4 @@ None was deleted. Some have a colleague at work on them, and a review may name o
 - a folder with its reviews, the bad news included,
 - one line that leads here.
 
-The look [can be measured](brand/README.md#measure-it). The line that leads here is new. It is proposed to each of the others in a pull request.
+The look [can be measured](brand/README.md#measure-it). The line that leads here is on the `main` of every member but Splendida, whose branch `claude-2/family` has it.

@@ -11,8 +11,8 @@
 | [Emperor](https://github.com/KirtusJ/Emperor) | Is it right? | A protocol for binary programs. For certain kinds of small functions, checkers say yes or no to a stated result, from the exact bytes | alpha 1 |
 | [Empress](https://github.com/KirtusJ/Empress) | Does the evidence say so? | A small language model that will weigh a claim against numbered evidence | under construction, [experimental checkpoints](https://github.com/KirtusJ/Empress/tree/main/studies/lantern) only |
 | [Splendida](https://github.com/KirtusJ/Splendida) | Why, or where not? | Proofs about such functions and about inequalities, or the smallest counterexample | alpha, 0.1 |
-| [Humboldt](https://github.com/KirtusJ/Humboldt) | What should happen? | A small language for programs that AI models write. A program can use only its inputs and its own memory, unless you allow more. There is also [an operating system](https://github.com/KirtusJ/Humboldt-OS) made with it | alpha, 0.5 |
-| [Canary](https://github.com/KirtusJ/Canary) | Can it do harm? | Machine code with a contract that says which memory it may use. It is checked before it runs | alpha, 0.1.2, and 0.2 is being built |
+| [Humboldt](https://github.com/KirtusJ/Humboldt) | What should happen? | A small language for programs that AI models write. A program can use only its inputs and its own memory, unless you allow more. There is also [an operating system](https://github.com/KirtusJ/Humboldt-OS) made with it | alpha, 0.6.1 |
+| [Canary](https://github.com/KirtusJ/Canary) | Can it do harm? | Machine code with a contract that says which memory it may use. It is checked before it runs | alpha, 0.2.0, with 0.1.2 beside it |
 
 **Four of them check by fixed rules**, so nobody has to trust whoever wrote the program. The checkers themselves can still have mistakes. **What they accept is not the same thing:** Canary and Humboldt say that a program stays inside its limits, and not that its result is right. Emperor and Splendida ask about the result.
 
